@@ -18,9 +18,8 @@ The atlas is only useful to researchers if every number can be traced and the ap
 
 ## 2. Fix gaps on the live site
 
-- **Smaller rivers are missing in the north and west.** The HydroRIVERS file covers only the Asia tile, so those areas show named rivers only. Add the Siberia and Europe tiles for the tributaries.
-- **Detailed rivers and lakes don't load in production.** The HydroRIVERS and HydroLAKES PMTiles files are too large for the repo, so the live site returns 404 for them, and upstream/downstream river tracing doesn't work there. Host them on object storage that supports range requests (for example Cloudflare R2) and set `NEXT_PUBLIC_HYDRORIVERS_PMTILES` and `NEXT_PUBLIC_HYDROLAKES_PMTILES`.
-- **Turn on HydroBASINS.** The archive is already built (`public/data/hydrobasins.pmtiles`) but isn't wired up in production.
+- **Some dry-area rivers are missing.** OpenStreetMap maps fewer rivers in Kyzylorda, Karaganda and Jambyl. Add missing ones to OpenStreetMap, then rebuild.
+- **Detailed lakes and river tracing don't work in production.** The HydroLAKES file is too large for the repo; it is CC BY 4.0, so it can go on object storage that supports range requests (for example Cloudflare R2), with `NEXT_PUBLIC_HYDROLAKES_PMTILES` set. Tracing needs HydroRIVERS, whose license does not allow sharing it as a stand-alone file: ask WWF first, or build tracing from OpenStreetMap.
 
 ## 3. Researchers: download, cite, reproduce
 
@@ -50,7 +49,7 @@ The atlas is only useful to researchers if every number can be traced and the ap
 - **References point at real documents.** Report titles that could not be confirmed were removed, and the details panel now lists each place's own references instead of crediting the ministry everywhere.
 - **Invented photo credits are gone.** The stock photos were removed; real, correctly licensed photos can be added through the `photos` field.
 - **Verification grades reflect evidence**, the Wikidata links point to the right rivers and canals, and the NASA layer shows yesterday's image.
-- **Source labels now match the data.** Past floods are marked as sample data, and the HydroSHEDS rows say the detailed tiles aren't on the public site yet.
+- **Source labels now match the data.** Past floods are marked as sample data, and the lakes row says the detailed tiles aren't on the public site yet.
 - **The IGRAC and WHYMAP groundwater layers are on by default**, using the layer names from the local setup, so they also draw on the public site.
 - **The Statistics tab no longer says "Verified".** It asks readers to check each record's source before citing it.
 

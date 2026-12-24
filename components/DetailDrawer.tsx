@@ -408,8 +408,8 @@ export default function DetailDrawer({
           <h3>{tr(lang, 'Sources and links')}</h3>
           <ul className="sources-list">
             <li>
-              {isLine
-                ? `${tr(lang, 'Line on the map:')} ${tr(lang, place.lineDrawnFrom ?? 'Natural Earth 1:10m rivers (public domain)')}`
+              {isLine && place.lineDrawnFrom
+                ? `${tr(lang, 'Line on the map:')} ${tr(lang, place.lineDrawnFrom)}`
                 : tr(lang, place.source)}
             </li>
             {place.references?.map((ref) => (

@@ -1,8 +1,4 @@
 import fs from 'node:fs';
-import zlib from 'node:zlib';
-import { PMTiles } from 'pmtiles';
-import Pbf from 'pbf';
-import { VectorTile } from '@mapbox/vector-tile';
 import { LAKE_NAMES } from './kz-lake-names.mjs';
 
 console.log('=== Building Kazakhstan Atlas Hydrography ===');
@@ -118,128 +114,43 @@ console.log(`   Done: kz-lakes.geojson created with ${cleanLakes.length} lakes.`
 console.log('4. Building kz-rivers.geojson...');
 const riverFeatures = [];
 
-// A. Extract and clip major stems from existing Natural Earth dataset
-const rawRivers = JSON.parse(fs.readFileSync('public/data/kz-rivers.geojson'));
-const MAJOR_KZ_STEMS = {
-  'Ural': { en: 'Ural River (Zhayik)', kk: 'Жайық өзені', ru: 'Река Урал (Жайык)', basin: 'Zhayik-Caspian', stra: 8 },
-  'Syr  Darya': { en: 'Syr Darya River', kk: 'Сырдария өзені', ru: 'Река Сырдарья', basin: 'Aral-Syrdarya', stra: 8 },
-  'Tobol': { en: 'Tobol River (Tobyl)', kk: 'Тобыл өзені', ru: 'Река Тобол', basin: 'Tobyl-Torgay', stra: 7 },
-  'Ertis': { en: 'Irtysh River (Ertis)', kk: 'Ертіс өзені', ru: 'Река Иртыш', basin: 'Ertis', stra: 8 },
-  'Ile': { en: 'Ili River (Ile)', kk: 'Іле өзені', ru: 'Река Или', basin: 'Balkhash-Alakol', stra: 7 },
-  'Esil': { en: 'Ishim River (Esil)', kk: 'Есіл өзені', ru: 'Река Ишим (Есиль)', basin: 'Esil', stra: 7 },
-  'Ishim': { en: 'Ishim River (Esil)', kk: 'Есіл өзені', ru: 'Река Ишим (Есиль)', basin: 'Esil', stra: 7 }
-};
-
-for (const f of rawRivers.features) {
-  const name = f.properties.name || f.properties.name_en || '';
-  // The file read here may be this script's own earlier output, where the names are already changed.
-  const meta = MAJOR_KZ_STEMS[name] ?? (f.properties.drawn === 'naturalearth' ? Object.values(MAJOR_KZ_STEMS).find((m) => m.en === name) : undefined);
-  if (!meta) continue;
-
-  const geom = f.geometry;
-  const rawLines = geom.type === 'LineString' ? [geom.coordinates] : geom.type === 'MultiLineString' ? geom.coordinates : [];
-  for (const line of rawLines) {
-    const clipped = clipLine(line);
-    for (const seg of clipped) {
-      riverFeatures.push({
-        type: 'Feature',
-        properties: {
-          name: meta.en,
-          name_en: meta.en,
-          name_kk: meta.kk,
-          name_ru: meta.ru,
-          basin: meta.basin,
-          stra: meta.stra,
-          class: 'major',
-          drawn: 'naturalearth'
-        },
-        geometry: { type: 'LineString', coordinates: seg }
-      });
-    }
-  }
+// A. Smaller rivers, from scripts/build-kz-river-lines.mjs. Without its output, the ones already on the map are kept.
+const SMALL = 'scripts/kz-small-rivers.geojson';
+const smallRivers = fs.existsSync(SMALL)
+  ? JSON.parse(fs.readFileSync(SMALL)).features
+  : JSON.parse(fs.readFileSync('public/data/kz-rivers.geojson')).features.filter((f) => f.properties.class === 'tributary');
+for (const f of smallRivers) {
+  for (const seg of clipLine(f.geometry.coordinates)) riverFeatures.push({ ...f, geometry: { type: 'LineString', coordinates: seg } });
 }
-console.log(`   Added ${riverFeatures.length} clipped major stem segments.`);
+console.log(`   Added ${riverFeatures.length} smaller river lines.`);
 
-// B. Extract high-density tributaries from HydroRIVERS PMTiles (Strahler >= 4)
-function decompressTile(buf) {
-  try { return zlib.gunzipSync(buf); } catch (e) {}
-  try { return zlib.inflateSync(buf); } catch (e) {}
-  try { return zlib.unzipSync(buf); } catch (e) {}
-  return buf;
-}
-
-const fd = fs.openSync('public/data/hydrorivers.pmtiles', 'r');
-const source = {
-  getBytes: async (offset, length) => {
-    const buf = Buffer.alloc(length);
-    fs.readSync(fd, buf, 0, length, offset);
-    return { data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
-  },
-  getKey: () => 'hydrorivers'
-};
-const pmtiles = new PMTiles(source);
-
-const z = 6;
-const n = Math.pow(2, z);
-const minX = 42, maxX = 47, minY = 20, maxY = 24;
-
-const seen = new Set();
-let hydroCount = 0;
-
-for (let x = minX; x <= maxX; x++) {
-  for (let y = minY; y <= maxY; y++) {
-    const resp = await pmtiles.getZxy(z, x, y);
-    if (!resp) continue;
-    const buf = decompressTile(Buffer.from(resp.data));
-    try {
-      const vt = new VectorTile(new Pbf(buf));
-      const layer = vt.layers['hydrorivers'];
-      if (!layer) continue;
-      for (let i = 0; i < layer.length; i++) {
-        const feat = layer.feature(i);
-        const stra = feat.properties.ORD_STRA || 1;
-        // Keep Strahler order >= 4 for crisp network representation
-        if (stra < 4) continue;
-        const id = feat.properties.HYRIV_ID;
-        if (id && seen.has(id)) continue;
-        if (id) seen.add(id);
-
-        const lines = feat.loadGeometry();
-        for (const line of lines) {
-          const rawCoords = [];
-          for (const pt of line) {
-            const lon = (x + pt.x / 4096) / n * 360 - 180;
-            const latRad = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + pt.y / 4096) / n)));
-            const lat = latRad * 180 / Math.PI;
-            rawCoords.push([lon, lat]);
-          }
-          const clipped = clipLine(rawCoords);
-          for (const seg of clipped) {
-            hydroCount++;
-            riverFeatures.push({
-              type: 'Feature',
-              properties: {
-                name: stra >= 6 ? 'Major River Reach' : 'River Reach',
-                name_en: stra >= 6 ? 'Major River Reach' : 'River Reach',
-                name_kk: 'Өзен арнасы',
-                name_ru: 'Русло реки',
-                stra,
-                class: stra >= 6 ? 'major' : stra >= 5 ? 'medium' : 'tributary'
-              },
-              geometry: { type: 'LineString', coordinates: seg }
-            });
-          }
-        }
-      }
-    } catch (err) {}
-  }
-}
-fs.closeSync(fd);
-console.log(`   Added ${hydroCount} clipped HydroRIVERS reaches inside Kazakhstan.`);
-
-// C. Named rivers. Their lines come from OpenStreetMap through scripts/build-kz-river-lines.mjs (drawn: 'osm').
+// B. Named rivers. Their lines come from OpenStreetMap through scripts/build-kz-river-lines.mjs (drawn: 'osm').
 const osmLines = new Map(JSON.parse(fs.readFileSync('scripts/kz-river-lines.geojson')).features.map((f) => [f.properties.name_en, f.geometry.coordinates]));
 const NAMED_KZ_RIVERS = [
+  {
+    name: 'Ural River (Zhayik)', name_en: 'Ural River (Zhayik)', name_kk: 'Жайық өзені', name_ru: 'Река Урал (Жайык)',
+    basin: 'Zhayik-Caspian', stra: 8, class: 'major'
+  },
+  {
+    name: 'Syr Darya River', name_en: 'Syr Darya River', name_kk: 'Сырдария өзені', name_ru: 'Река Сырдарья',
+    basin: 'Aral-Syrdarya', stra: 8, class: 'major'
+  },
+  {
+    name: 'Tobol River (Tobyl)', name_en: 'Tobol River (Tobyl)', name_kk: 'Тобыл өзені', name_ru: 'Река Тобол',
+    basin: 'Tobyl-Torgay', stra: 7, class: 'major'
+  },
+  {
+    name: 'Irtysh River (Ertis)', name_en: 'Irtysh River (Ertis)', name_kk: 'Ертіс өзені', name_ru: 'Река Иртыш',
+    basin: 'Ertis', stra: 8, class: 'major'
+  },
+  {
+    name: 'Ili River (Ile)', name_en: 'Ili River (Ile)', name_kk: 'Іле өзені', name_ru: 'Река Или',
+    basin: 'Balkhash-Alakol', stra: 7, class: 'major'
+  },
+  {
+    name: 'Ishim River (Esil)', name_en: 'Ishim River (Esil)', name_kk: 'Есіл өзені', name_ru: 'Река Ишим (Есиль)',
+    basin: 'Esil', stra: 7, class: 'major'
+  },
   // Zhayik-Caspian Basin
   {
     name: 'Emba River (Zhem)', name_en: 'Emba River (Zhem)', name_kk: 'Жем өзені', name_ru: 'Река Эмба (Жем)',

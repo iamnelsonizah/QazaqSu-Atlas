@@ -1,6 +1,6 @@
 'use client';
 
-import { HYDROSHEDS_CITATIONS, HYDROSHEDS_NOTICE, SOURCES } from '@/lib/sources';
+import { SOURCES } from '@/lib/sources';
 import type { Lang } from '@/lib/types';
 import { tr } from '@/lib/i18n';
 
@@ -23,12 +23,6 @@ export default function DataSources({ lang }: { lang: Lang }) {
             ))}
           </tbody>
         </table>
-      </div>
-      <h3>{tr(lang, 'HydroSHEDS licence notice')}</h3>
-      <p>{tr(lang, 'The river network uses HydroSHEDS data. Its licence requires the statement below, shown here in its original English.')}</p>
-      <div lang="en">
-        <p className="small">{HYDROSHEDS_NOTICE}</p>
-        {HYDROSHEDS_CITATIONS.map((c) => <p key={c} className="small">{c}</p>)}
       </div>
     </section>
   );

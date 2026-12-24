@@ -13,3 +13,6 @@ rsis_kz.html
 public/data/hydrorivers.pmtiles
 public/data/hydrolakes.pmtiles
 .DS_Store
+
+# Made by scripts/build-kz-river-lines.mjs
+scripts/kz-small-rivers.geojson

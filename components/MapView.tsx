@@ -77,7 +77,6 @@ const SOURCE_TO_LAYER: Record<string, { id: LayerId; label: string }> = {
   hydrorivers: { id: 'rivers', label: 'River network' },
   hydrolakes: { id: 'lakes', label: 'Lakes' },
   'osm-roads': { id: 'roads', label: 'OpenStreetMap roads' },
-  hydrobasins: { id: 'basins', label: 'Basins' },
 };
 const ROAD_INTERACTIVE = ['roads-hit', 'roads-expressway', 'roads-trunk', 'roads-primary', 'roads-secondary', 'roads-tertiary'];
 const INTERACTIVE = ['places-circle', 'alerts-circle', 'floods-circle', 'rain-y', 'rain-3d', 'basins-fill', 'stress-fill', 'regions-hit', 'lakes-fill', 'rivers-line', 'hydrorivers-line', 'hydrorivers-hit', ...ROAD_INTERACTIVE];

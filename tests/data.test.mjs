@@ -128,22 +128,30 @@ test('mapped lakes name the basin they lie in and have all three names or none',
   }));
 });
 
-test('every river line says where it comes from, and place records agree', () => {
-  const { riverCredit } = lib('popupText');
+test('every river line comes from OpenStreetMap, and place records say so', () => {
   const lines = geojson('kz-rivers').features.map((f) => f.properties);
-  list(lines.filter((p) => (p.drawn != null) === /River Reach$/.test(p.name)).map((p) => p.name));
+  list(lines.filter((p) => p.drawn !== 'osm').map((p) => p.name));
   for (const p of PLACES.filter((x) => x.type === 'river')) {
-    const line = lines.find((l) => l.name_en === p.name.en);
-    assert.ok(line, `${p.id} has no line`);
-    assert.equal(p.lineDrawnFrom, line.drawn === 'osm' ? 'OpenStreetMap contributors' : undefined, p.id);
-    assert.equal(riverCredit(line) === 'Natural Earth', line.drawn === 'naturalearth', p.id);
+    assert.ok(lines.some((l) => l.name_en === p.name.en), `${p.id} has no line`);
+    assert.equal(p.lineDrawnFrom, 'OpenStreetMap contributors', p.id);
   }
+});
+
+test('smaller rivers reach every region, and their names are readable', () => {
+  const small = geojson('kz-rivers').features.filter((f) => f.properties.class === 'tributary');
+  assert.ok(small.length > 3000, `only ${small.length} lines`);
+  const cities = ['Almaty', 'Astana'];
+  list(geojson('kz-adm1').features.filter((r) => !cities.includes(r.properties.shapeName)
+    && !small.some((f) => contains(r, { lon: f.geometry.coordinates[0][0], lat: f.geometry.coordinates[0][1] }))).map((r) => r.properties.shapeName));
+  const mixed = (w) => /\p{Script=Cyrillic}/u.test(w) && /[A-Za-z]/.test(w);
+  list(small.flatMap(({ properties: p }) => [p.name, p.name_en, p.name_kk, p.name_ru])
+    .filter((n) => n != null && (!n.trim() || /\p{Script=Han}/u.test(n) || (n.match(/\p{L}+/gu) ?? []).some(mixed))));
 });
 
 test('named rivers follow a mapped course, and river places sit on their own river', () => {
   const lines = geojson('kz-rivers').features;
-  const osm = lines.filter((f) => f.properties.drawn === 'osm');
-  assert.equal(new Set(osm.map((f) => f.properties.name_en)).size, 34);
+  const osm = lines.filter((f) => f.properties.class !== 'tributary');
+  assert.equal(new Set(osm.map((f) => f.properties.name_en)).size, 40);
   // A sketch has a point every 50 km or so; a mapped river has one at least every few kilometres.
   const km = (a, b) => Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]) * 111.3;
   list([...new Set(osm.map((f) => f.properties.name_en))].flatMap((name) => {
@@ -158,12 +166,11 @@ test('named rivers follow a mapped course, and river places sit on their own riv
   }));
 });
 
-test('the HydroSHEDS licence notice is shown in the app and the README', () => {
-  const { HYDROSHEDS_NOTICE, HYDROSHEDS_CITATIONS } = lib('sources');
-  for (const words of ['© World Wildlife Fund, Inc. (2006-2022) and has been used herein under license', 'WWF has not evaluated the data', 'gives no warranty', '© USGS (2006-2008)', 'https://www.hydrosheds.org']) assert.ok(HYDROSHEDS_NOTICE.includes(words), words);
-  for (const text of [HYDROSHEDS_NOTICE, ...HYDROSHEDS_CITATIONS]) assert.ok(read('README.md').includes(text), text.slice(0, 60));
-  const page = read('components/tabs/DataSources.tsx');
-  assert.ok(page.includes('{HYDROSHEDS_NOTICE}') && page.includes('HYDROSHEDS_CITATIONS.map'));
+test('no HydroSHEDS river or basin data is published', () => {
+  // Their licence does not allow sharing them as stand-alone files.
+  const ignored = read('.gitignore').split('\n');
+  list(fs.readdirSync(path.join(ROOT, 'public/data')).filter((f) => /^hydro/.test(f) && !ignored.includes(`public/data/${f}`)));
+  assert.ok(!/HYRIV_ID|HYBAS_ID/.test(read('public/data/kz-rivers.geojson') + read('public/data/kz-basins.geojson')));
 });
 
 test('web links are complete https addresses', () => {

@@ -35,7 +35,7 @@ Set one in `.env.local` (priority top to bottom):
 | Layer | Source | Status out of the box |
 | --- | --- | --- |
 | Regions | geoBoundaries ADM1 | Live |
-| River network | HydroSHEDS HydroRIVERS (south of 51.5° N, east of 58° E), Natural Earth (six main rivers) and OpenStreetMap (33 named rivers and the Irtysh–Karaganda canal, ODbL) | Live; local GeoJSON. Detailed PMTiles need hosting |
+| River network | OpenStreetMap (ODbL): 39 named rivers with checked names, the Irtysh–Karaganda canal and every other mapped river. Streams are left out | Live; local GeoJSON |
 | Canals | OpenStreetMap (ODbL). Rebuild with `scripts/build-kz-canals.mjs` | Live; local GeoJSON |
 | Lakes | Natural Earth; names in `scripts/kz-lake-names.mjs` | Live; local GeoJSON. Detailed HydroLAKES PMTiles need hosting |
 | Major roads | OpenStreetMap via Geofabrik | Live; local PMTiles |
@@ -54,15 +54,15 @@ Layers that need setup show as dashed, disabled toggles with a tooltip naming th
 
 ### HydroSHEDS and road network
 
-The included HydroRIVERS and HydroLAKES archives are loaded as PMTiles by default. You can override their local paths with `NEXT_PUBLIC_HYDRORIVERS_PMTILES` and `NEXT_PUBLIC_HYDROLAKES_PMTILES` in `.env.local`. If you replace the archives, the vector layer names must remain `hydrorivers` and `hydrolakes`.
+HydroRIVERS and HydroLAKES are optional detailed layers for local use. They are not in this repository: build them as shown below, then set their paths with `NEXT_PUBLIC_HYDRORIVERS_PMTILES` and `NEXT_PUBLIC_HYDROLAKES_PMTILES` in `.env.local`. If you replace the archives, the vector layer names must remain `hydrorivers` and `hydrolakes`.
 
 The Major roads overlay uses local PMTiles built from Geofabrik's Kazakhstan OSM extract, so it works without an external tile server. To refresh it, install the Python requirements in `scripts/requirements-roads.txt` and [Tippecanoe](https://github.com/felt/tippecanoe), then run `npm run roads`. The refresh downloads a temporary PBF extract, clips motorway, trunk, primary, secondary and tertiary roads to Kazakhstan, and replaces `public/data/kz-roads.pmtiles`.
 
-The 34 OpenStreetMap river lines in `kz-rivers.geojson` (`drawn: "osm"`) are © OpenStreetMap contributors under the [ODbL](https://www.openstreetmap.org/copyright). To refresh them, download [Geofabrik's Kazakhstan extract](https://download.geofabrik.de/asia/kazakhstan.html), run `node scripts/build-kz-river-lines.mjs kazakhstan-latest.osm.pbf`, then `node scripts/build-kz-hydrography.mjs` and `node scripts/build-kz-canals.mjs`. The hydrography script also needs the `hydrorivers.pmtiles` archive.
+The lines in `kz-rivers.geojson` and `kz-canals.geojson` are © OpenStreetMap contributors under the [ODbL](https://www.openstreetmap.org/copyright). To refresh them, download [Geofabrik's Kazakhstan extract](https://download.geofabrik.de/asia/kazakhstan.html), run `node scripts/build-kz-river-lines.mjs kazakhstan-latest.osm.pbf`, then `node scripts/build-kz-hydrography.mjs` and `node scripts/build-kz-canals.mjs`. If a river is drawn wrongly, correct it in OpenStreetMap and rebuild.
 
-Click a mapped river, lake or major road to inspect its available source attributes. Detailed HydroRIVERS reaches also offer upstream-network and downstream-channel tracing, using the source's river IDs and distance-to-outlet values; select **Clear trace** to return to the normal map.
+Click a mapped river, lake or major road to inspect its available source attributes. With the local HydroRIVERS layer, reaches also offer upstream-network and downstream-channel tracing, using the source's river IDs and distance-to-outlet values; select **Clear trace** to return to the normal map.
 
-To rebuild the PMTiles archives from HydroSHEDS source data, download HydroRIVERS, HydroLAKES and HydroBASINS (Asia), then clip and convert with GDAL and tippecanoe:
+To rebuild the PMTiles archives from HydroSHEDS source data, download HydroRIVERS and HydroLAKES, then clip and convert with GDAL and tippecanoe:
 
 ```bash
 # bbox covers Kazakhstan
@@ -71,9 +71,6 @@ tippecanoe -o hydrorivers.pmtiles -l hydrorivers -Z3 -z11 --drop-densest-as-need
 
 ogr2ogr -f GeoJSONSeq -spat 46 40 88 56 lakes.geojsonl HydroLAKES_polys_v10.shp
 tippecanoe -o hydrolakes.pmtiles -l hydrolakes -Z3 -z11 --drop-densest-as-needed lakes.geojsonl
-
-ogr2ogr -f GeoJSONSeq -spat 46 40 88 56 basins.geojsonl hybas_as_lev05_v1c.shp
-tippecanoe -o hydrobasins.pmtiles -l hydrobasins -Z3 -z10 --drop-densest-as-needed basins.geojsonl
 ```
 
 The `-l` layer names must match exactly. Put the files in `public/data/` and set the matching `NEXT_PUBLIC_*_PMTILES` variable, or host them on R2/S3 and use the full URL (the host must support HTTP range requests and CORS).
@@ -113,13 +110,8 @@ scripts/fetch-data.mjs  caches boundaries, rivers and lakes locally
 
 ## License
 
-The code is released under the [MIT License](LICENSE). Map data and the bundled tile archives come from third parties (HydroSHEDS, OpenStreetMap, geoBoundaries, Copernicus, JRC and others) and remain under their own licenses and attribution terms.
+The code is released under the [MIT License](LICENSE). Map data and the bundled tile archives come from third parties (OpenStreetMap, Natural Earth, geoBoundaries, Copernicus, JRC and others) and remain under their own licenses and attribution terms.
 
-### HydroSHEDS notice
+### HydroSHEDS
 
-`public/data/kz-rivers.geojson` (reaches without a `drawn` value) and `public/data/hydrobasins.pmtiles` contain HydroSHEDS data. They are not covered by the MIT License, and the HydroSHEDS license does not allow passing them on as a stand-alone product.
-
-> This product QazaqSu Atlas incorporates data from the HydroSHEDS version 1 database which is © World Wildlife Fund, Inc. (2006-2022) and has been used herein under license. WWF has not evaluated the data as altered and incorporated within QazaqSu Atlas, and therefore gives no warranty regarding its accuracy, completeness, currency or suitability for any particular purpose. Portions of the HydroSHEDS v1 database incorporate data which are the intellectual property rights of © USGS (2006-2008), NASA (2000-2005), ESRI (1992-1998), CIAT (2004-2006), UNEP-WCMC (1993), WWF (2004), Commonwealth of Australia (2007), and Her Royal Majesty and the British Crown and are used under license. The HydroSHEDS v1 database and more information are available at https://www.hydrosheds.org.
-
-- Lehner, B., Verdin, K., Jarvis, A. (2008): New global hydrography derived from spaceborne elevation data. Eos, Transactions, AGU, 89(10): 93-94.
-- Lehner, B., Grill G. (2013): Global river hydrography and network routing: baseline data and new approaches to study the world’s large river systems. Hydrological Processes, 27(15): 2171–2186.
+This repository contains no HydroSHEDS data. The [HydroSHEDS license](https://data.hydrosheds.org/file/technical-documentation/HydroSHEDS_TechDoc_v1_4.pdf) (Appendix A) does not allow HydroRIVERS or HydroBASINS to be passed on as a stand-alone product, so do not commit those files or host them publicly without permission from WWF. Work that includes them must show the copyright statement in Exhibit B of the license. HydroLAKES is under CC BY 4.0 and may be shared with credit.

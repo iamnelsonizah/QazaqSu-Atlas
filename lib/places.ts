@@ -254,6 +254,7 @@ export const PLACES: Place[] = [
     lengthKzKm: 1700,
     regionsCrossed: 'East Kazakhstan; Abai; Pavlodar',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Irtysh',
+    lineDrawnFrom: 'OpenStreetMap contributors',
     wikidataId: 'Q128102',
     drainageType: 'exorheic',
   }),
@@ -264,6 +265,7 @@ export const PLACES: Place[] = [
     lengthKzKm: 1400,
     regionsCrossed: 'Turkistan; Kyzylorda',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Syr_Darya',
+    lineDrawnFrom: 'OpenStreetMap contributors',
     wikidataId: 'Q483159',
     drainageType: 'endorheic',
     references: [
@@ -277,6 +279,7 @@ export const PLACES: Place[] = [
     lengthKzKm: 1082,
     regionsCrossed: 'West Kazakhstan; Atyrau',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Ural_(river)',
+    lineDrawnFrom: 'OpenStreetMap contributors',
     wikidataId: 'Q80240',
     drainageType: 'endorheic',
     references: [
@@ -290,6 +293,7 @@ export const PLACES: Place[] = [
     lengthKzKm: 1400,
     regionsCrossed: 'Karaganda; Akmola; Astana; North Kazakhstan',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Ishim_(river)',
+    lineDrawnFrom: 'OpenStreetMap contributors',
     wikidataId: 'Q191524',
     drainageType: 'exorheic',
     references: [
@@ -303,6 +307,7 @@ export const PLACES: Place[] = [
     lengthKzKm: 800,
     regionsCrossed: 'Kostanay',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Tobol',
+    lineDrawnFrom: 'OpenStreetMap contributors',
     wikidataId: 'Q124653',
     drainageType: 'exorheic',
     references: [
@@ -316,6 +321,7 @@ export const PLACES: Place[] = [
     lengthKzKm: 815,
     regionsCrossed: 'Almaty; Jetisu',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Ili_(river)',
+    lineDrawnFrom: 'OpenStreetMap contributors',
     wikidataId: 'Q192567',
     drainageType: 'endorheic',
     references: [

@@ -9,7 +9,6 @@ export type LayerId =
 export const ENV = {
   hydroRivers: process.env.NEXT_PUBLIC_HYDRORIVERS_PMTILES ?? (process.env.NODE_ENV === 'production' ? '' : '/data/hydrorivers.pmtiles'),
   hydroLakes: process.env.NEXT_PUBLIC_HYDROLAKES_PMTILES ?? (process.env.NODE_ENV === 'production' ? '' : '/data/hydrolakes.pmtiles'),
-  hydroBasins: process.env.NEXT_PUBLIC_HYDROBASINS_PMTILES || '',
   roads: process.env.NEXT_PUBLIC_ROADS_PMTILES || '/data/kz-roads.pmtiles',
   glofasWms: process.env.NEXT_PUBLIC_GLOFAS_WMS || 'https://ows.globalfloods.eu/glofas-ows/ows.py',
   glofasLayer: process.env.NEXT_PUBLIC_GLOFAS_LAYER || 'FloodHazard100y',
@@ -36,7 +35,7 @@ export interface LayerDef {
 }
 
 export const LAYERS: LayerDef[] = [
-  { id: 'rivers', label: 'River network', group: 'Hydrography', source: 'HydroRIVERS, Natural Earth and OpenStreetMap', legend: [{ color: '#1d5fa6', label: 'Rivers and streams', kind: 'line' }] },
+  { id: 'rivers', label: 'River network', group: 'Hydrography', source: 'OpenStreetMap contributors', legend: [{ color: '#1d5fa6', label: 'Rivers', kind: 'line' }] },
   { id: 'lakes', label: 'Lakes', group: 'Hydrography', source: ENV.hydroLakes ? 'HydroSHEDS HydroLAKES' : 'Natural Earth', legend: [{ color: '#7fb9e0', label: 'Lakes, reservoirs and seas' }] },
   {
     id: 'canals',
