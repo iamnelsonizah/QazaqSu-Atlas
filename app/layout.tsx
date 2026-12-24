@@ -1,13 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
-import { IBM_Plex_Mono, Onest } from 'next/font/google';
+import { Onest } from 'next/font/google';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './globals.css';
 
-// Both families draw every Kazakh letter (ә ғ қ ң ө ұ ү һ і). Checked glyph by glyph:
-// JetBrains Mono advertises cyrillic-ext but its Google build lacks ә ғ қ ң ұ һ.
+// Onest draws every Kazakh letter (ә ғ қ ң ө ұ ү һ і). Checked glyph by glyph.
 const sans = Onest({ subsets: ['latin', 'cyrillic', 'cyrillic-ext'], variable: '--font-sans', display: 'swap' });
-const mono = IBM_Plex_Mono({ subsets: ['latin', 'cyrillic', 'cyrillic-ext'], variable: '--font-mono', display: 'swap', weight: ['400', '500', '700'] });
 
 const THEME_BOOTSTRAP = `(() => {
   try {
@@ -21,13 +19,13 @@ const THEME_BOOTSTRAP = `(() => {
 
 export const metadata: Metadata = {
   title: 'QazaqSu Atlas: Kazakhstan Water Atlas',
-  description: 'Rivers, dams, lakes, wetlands, groundwater and flood watch for Kazakhstan.',
+  description: 'Rivers, dams, lakes, wetlands and canals of Kazakhstan on one map, with river flow forecasts.',
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
       <head>
         <Script id="theme-bootstrap" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>

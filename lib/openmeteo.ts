@@ -1,5 +1,6 @@
 import { PLACES } from './places';
-import type { AlertLevel, FloodPoint, WeatherPoint } from './types';
+import { floodLevel, findModelBreak, FLOOD_LEVELS } from './floodLevel';
+import type { FloodPoint, WeatherPoint } from './types';
 
 export const CITIES: { name: string; lat: number; lon: number }[] = [
   { name: 'Astana', lat: 51.17, lon: 71.45 },
@@ -24,7 +25,8 @@ export const CITIES: { name: string; lat: number; lon: number }[] = [
 ];
 
 const asArray = <T,>(x: T | T[]): T[] => (Array.isArray(x) ? x : [x]);
-const sum = (a: (number | null)[]) => a.reduce<number>((s, v) => s + (v ?? 0), 0);
+/** Total, or null when any day is missing: a gap must not be shown as a dry day. */
+const sum = (a: (number | null)[]) => (a.length && a.every((v) => v != null) ? a.reduce<number>((s, v) => s + v!, 0) : null);
 
 export async function fetchWeather(signal?: AbortSignal): Promise<WeatherPoint[]> {
   const lat = CITIES.map((c) => c.lat).join(',');
@@ -34,31 +36,17 @@ export async function fetchWeather(signal?: AbortSignal): Promise<WeatherPoint[]
   if (!res.ok) throw new Error(`Open-Meteo forecast ${res.status}`);
   const json = asArray<any>(await res.json());
   return json.map((r, i) => {
-    const t: string[] = r.daily?.time ?? [];
     const p: (number | null)[] = r.daily?.precipitation_sum ?? [];
     const tm: (number | null)[] = r.daily?.temperature_2m_max ?? [];
     return {
       name: CITIES[i].name,
       lat: CITIES[i].lat,
       lon: CITIES[i].lon,
-      yesterday: p[0] ?? 0,
+      yesterday: p[0] ?? null,
       next3: sum(p.slice(1, 4)),
       tmax: tm[1] ?? null,
-      days: t.map((d, k) => ({ date: d, precip: p[k] ?? 0 })),
     };
   });
-}
-
-// Below this flow (m³/s) the model cell is a trickle or off the main channel, so a
-// ratio is meaningless: 0.12 → 0.34 reads as ×2.8 but is not a flood signal.
-export const MIN_ALERT_FLOW = 5;
-
-function levelOf(ratio: number | null, base: number | null, peak: number | null): AlertLevel {
-  if (base != null && peak != null && Math.max(base, peak) < MIN_ALERT_FLOW) return 'lowflow';
-  if (ratio == null || !isFinite(ratio)) return 'nodata';
-  if (ratio >= 2) return 'warning';
-  if (ratio >= 1.4) return 'watch';
-  return 'normal';
 }
 
 const FLOOD_PAST_DAYS = 30;
@@ -71,6 +59,7 @@ export async function fetchFlood(signal?: AbortSignal): Promise<FloodPoint[]> {
   const res = await fetch(url, { signal, cache: 'no-store' });
   if (!res.ok) throw new Error(`Open-Meteo flood ${res.status}`);
   const json = asArray<any>(await res.json());
+  const breakDate = findModelBreak(json.map((r) => ({ time: r.daily?.time ?? [], q: r.daily?.river_discharge ?? [] })));
   return json.map((r, i) => {
     const g = gauges[i];
     const t: string[] = r.daily?.time ?? [];
@@ -78,9 +67,10 @@ export async function fetchFlood(signal?: AbortSignal): Promise<FloodPoint[]> {
     const p25: (number | null)[] = r.daily?.river_discharge_p25 ?? [];
     const p75: (number | null)[] = r.daily?.river_discharge_p75 ?? [];
     const today = Math.min(FLOOD_PAST_DAYS, Math.max(0, t.length - 1));
-    const past = q.slice(today - 7, today).filter((v): v is number => v != null);
+    // Days before a break in the model series are on a different footing, so leave them out.
+    const past = q.slice(today - 7, today).filter((v, k): v is number => v != null && (!breakDate || t[today - 7 + k] >= breakDate));
     const future = q.slice(today).filter((v): v is number => v != null);
-    const base = past.length ? past.reduce((s, v) => s + v, 0) / past.length : null;
+    const base = past.length >= 3 ? past.reduce((s, v) => s + v, 0) / past.length : null;
     const peak = future.length ? Math.max(...future) : null;
     const now = q[today] ?? null;
     const ratio = base && peak != null && base > 0 ? peak / base : null;
@@ -93,7 +83,10 @@ export async function fetchFlood(signal?: AbortSignal): Promise<FloodPoint[]> {
       peak,
       base,
       ratio,
-      level: levelOf(ratio, base, peak),
+      level: floodLevel(g.id, peak, ratio),
+      watchAt: FLOOD_LEVELS[g.id]?.watch ?? null,
+      warningAt: FLOOD_LEVELS[g.id]?.warning ?? null,
+      breakDate,
       series: t.slice(today - 7, today + 7).map((d, k) => ({ date: d, q: q[today - 7 + k] ?? null })),
       history: t.map((d, k) => ({
         date: d,
@@ -120,16 +113,15 @@ export interface PlaceFlowData {
   series: FlowSeriesPoint[];
   todayIndex: number;
   maxQ: number;
-  hasData: boolean;
-  statusMessage?: string;
+  /** 'none' = the model has no river here; 'failed' = the request did not succeed. */
+  status: 'ok' | 'none' | 'failed';
 }
 
 export interface PlaceWeatherDay {
   date: string;
-  dayLabel: string;
-  tMax: number;
-  tMin: number;
-  precipMm: number;
+  tMax: number | null;
+  tMin: number | null;
+  precipMm: number | null;
 }
 
 export async function fetchPlaceFlow(
@@ -138,10 +130,12 @@ export async function fetchPlaceFlow(
   signal?: AbortSignal
 ): Promise<PlaceFlowData> {
   const url = `https://flood-api.open-meteo.com/v1/flood?latitude=${lat}&longitude=${lon}&daily=river_discharge,river_discharge_median,river_discharge_p25,river_discharge_p75&past_days=60&forecast_days=30`;
+  let status: PlaceFlowData['status'] = 'failed';
   try {
     const res = await fetch(url, { signal });
     if (res.ok) {
       const data = await res.json();
+      status = 'none';
       const times: string[] = data.daily?.time ?? [];
       const discharges: (number | null)[] = data.daily?.river_discharge ?? [];
       const medians: (number | null)[] = data.daily?.river_discharge_median ?? [];
@@ -156,8 +150,8 @@ export async function fetchPlaceFlow(
         const series: FlowSeriesPoint[] = times.map((d, i) => {
           const actual = i <= todayIndex ? discharges[i] ?? null : null;
           const median = i >= todayIndex ? (medians[i] ?? discharges[i] ?? null) : null;
-          const p25 = i >= todayIndex ? (p25s[i] ?? (median != null ? Math.round(median * 0.8) : null)) : null;
-          const p75 = i >= todayIndex ? (p75s[i] ?? (median != null ? Math.round(median * 1.25) : null)) : null;
+          const p25 = i >= todayIndex ? (p25s[i] ?? null) : null;
+          const p75 = i >= todayIndex ? (p75s[i] ?? null) : null;
           [actual, median, p75].forEach((v) => {
             if (v != null && v > maxQ) maxQ = v;
           });
@@ -170,7 +164,7 @@ export async function fetchPlaceFlow(
           series,
           todayIndex: Math.min(todayIndex, times.length - 1),
           maxQ: Math.ceil(maxQ),
-          hasData: true,
+          status: 'ok',
         };
       }
     }
@@ -178,15 +172,13 @@ export async function fetchPlaceFlow(
     if (signal?.aborted) throw err;
   }
 
-  // Strict: No fabricated data. State clearly that GloFAS data is unavailable or insufficient.
   return {
     nearestLat: Math.round(lat * 100) / 100,
     nearestLon: Math.round(lon * 100) / 100,
     series: [],
     todayIndex: 0,
     maxQ: 0,
-    hasData: false,
-    statusMessage: 'Insufficient GloFAS model coverage for these coordinates. GloFAS models river catchments > 10 km²; ungauged ephemeral reaches have no active grid cell.',
+    status,
   };
 }
 
@@ -206,23 +198,18 @@ export async function fetchPlaceWeather(
       const precip: (number | null)[] = data.daily?.precipitation_sum ?? [];
 
       if (t.length >= 7) {
-        return t.map((dateStr, i) => {
-          const d = new Date(dateStr);
-          const dayLabel = d.toLocaleDateString('en-US', { weekday: 'short' });
-          return {
-            date: dateStr,
-            dayLabel,
-            tMax: Math.round(tmax[i] ?? 0),
-            tMin: Math.round(tmin[i] ?? 0),
-            precipMm: Math.round((precip[i] ?? 0) * 10) / 10,
-          };
-        });
+        const round = (v: number | null | undefined) => (v == null ? null : Math.round(v) + 0);
+        return t.map((date, i) => ({
+          date,
+          tMax: round(tmax[i]),
+          tMin: round(tmin[i]),
+          precipMm: precip[i] == null ? null : Math.round(precip[i]! * 10) / 10,
+        }));
       }
     }
   } catch (err) {
     if (signal?.aborted) throw err;
   }
 
-  // Strict: No fake weather data
   return [];
 }

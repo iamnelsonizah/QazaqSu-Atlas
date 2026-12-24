@@ -4,15 +4,15 @@ import type { FlowDay, Lang } from '@/lib/types';
 import { formatNumber, tr } from '@/lib/i18n';
 import { dayMonth } from '@/lib/dates';
 
-export const WATCH_RATIO = 1.4;
-export const WARNING_RATIO = 2;
-
 interface Props {
   days: FlowDay[];
   todayIndex: number;
   lang: Lang;
-  /** Mean flow of the 7 days before today. When given, Watch and Warning lines are drawn. */
-  base?: number | null;
+  /** Flows at which this point turns Watch / Warning. A line is drawn only when it fits the scale. */
+  watchAt?: number | null;
+  warningAt?: number | null;
+  /** First day of the current model run; the line is broken there. */
+  breakDate?: string | null;
   /** Accessible name, e.g. the river and place. */
   label: string;
   forecastLabel?: string;
@@ -27,8 +27,8 @@ export function FlowLegend({ lang, forecastLabel = 'Forecast', band = true, thre
       <span><i className="fc-key past" />{tr(lang, 'Modelled flow')}</span>
       <span><i className="fc-key future" />{tr(lang, forecastLabel)}</span>
       {band && <span><i className="fc-key band" />{tr(lang, 'Forecast range (25–75%)')}</span>}
-      {thresholds && <span><i className="fc-key watch" />{tr(lang, 'Watch')} ×{formatNumber(WATCH_RATIO, lang)}</span>}
-      {thresholds && <span><i className="fc-key warning" />{tr(lang, 'Warning')} ×{formatNumber(WARNING_RATIO, lang)}</span>}
+      {thresholds && <span><i className="fc-key watch" />{tr(lang, 'Watch')}</span>}
+      {thresholds && <span><i className="fc-key warning" />{tr(lang, 'Warning')}</span>}
     </div>
   );
 }
@@ -47,25 +47,29 @@ function linePath(points: [number, number][]) {
   return points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
 }
 
-export default function FlowChart({ days, todayIndex, lang, base, label, forecastLabel = 'Forecast', height = 150, legend = true }: Props) {
+export default function FlowChart({ days, todayIndex, lang, watchAt, warningAt, breakDate, label, forecastLabel = 'Forecast', height = 150, legend = true }: Props) {
   const n = days.length;
   const values = days.flatMap((d) => [d.q, d.p75]).filter((v): v is number => v != null && Number.isFinite(v));
   if (n < 2 || values.length < 2) return <p className="muted flow-chart-empty">{tr(lang, 'no data')}</p>;
 
-  const watch = base != null && base > 0 ? base * WATCH_RATIO : null;
-  const warning = base != null && base > 0 ? base * WARNING_RATIO : null;
-  const top = niceTop(Math.max(...values, warning ?? 0) * 1.05);
+  // A level far above the plotted flow would flatten the line, so it is left off the chart.
+  const highest = Math.max(...values);
+  const fits = (v: number | null | undefined) => (v != null && v <= highest * 1.8 ? v : null);
+  const watch = fits(watchAt);
+  const warning = fits(warningAt);
+  const top = niceTop(Math.max(highest, watch ?? 0, warning ?? 0) * 1.05);
   const plotW = W - PAD.l - PAD.r;
   const plotH = height - PAD.t - PAD.b;
   const x = (i: number) => PAD.l + (i / (n - 1)) * plotW;
   const y = (v: number) => PAD.t + plotH - (Math.max(0, Math.min(top, v)) / top) * plotH;
   const today = Math.min(Math.max(0, todayIndex), n - 1);
 
+  const older: [number, number][] = [];
   const past: [number, number][] = [];
   const future: [number, number][] = [];
   days.forEach((d, i) => {
     if (d.q == null) return;
-    if (i <= today) past.push([x(i), y(d.q)]);
+    if (i <= today) (breakDate && d.date < breakDate ? older : past).push([x(i), y(d.q)]);
     if (i >= today) future.push([x(i), y(d.q)]);
   });
   const band = days
@@ -77,7 +81,7 @@ export default function FlowChart({ days, todayIndex, lang, base, label, forecas
 
   let peakIdx = -1;
   days.forEach((d, i) => {
-    if (i > today && d.q != null && (peakIdx < 0 || d.q > (days[peakIdx].q ?? -1))) peakIdx = i;
+    if (i >= today && d.q != null && (peakIdx < 0 || d.q > (days[peakIdx].q ?? -1))) peakIdx = i;
   });
   const peak = peakIdx >= 0 ? days[peakIdx].q! : null;
 
@@ -105,17 +109,18 @@ export default function FlowChart({ days, todayIndex, lang, base, label, forecas
         {warning != null && (
           <g className="fc-threshold warning">
             <line x1={PAD.l} x2={W - PAD.r} y1={y(warning)} y2={y(warning)} />
-            <text x={W - PAD.r + 4} y={y(warning) + 3}>×{formatNumber(WARNING_RATIO, lang)}</text>
+            <text x={W - PAD.r + 4} y={y(warning) + 3}>{fmt(warning)}</text>
           </g>
         )}
         {watch != null && (
           <g className="fc-threshold watch">
             <line x1={PAD.l} x2={W - PAD.r} y1={y(watch)} y2={y(watch)} />
-            <text x={W - PAD.r + 4} y={y(watch) + 3 + (warning != null && y(watch) - y(warning) < 11 ? 5 : 0)}>×{formatNumber(WATCH_RATIO, lang)}</text>
+            <text x={W - PAD.r + 4} y={y(watch) + 3 + (warning != null && y(watch) - y(warning) < 11 ? 5 : 0)}>{fmt(watch)}</text>
           </g>
         )}
 
         <line x1={x(today)} x2={x(today)} y1={PAD.t} y2={PAD.t + plotH} className="fc-today" />
+        {older.length > 1 && <path d={linePath(older)} className="fc-past fc-older" />}
         {past.length > 1 && <path d={linePath(past)} className="fc-past" />}
         {future.length > 1 && <path d={linePath(future)} className="fc-future" />}
         {peak != null && (
@@ -129,7 +134,7 @@ export default function FlowChart({ days, todayIndex, lang, base, label, forecas
         <text x={x(today)} y={height - 6} textAnchor={x(n - 1) - x(today) > 60 ? 'middle' : 'end'} className="fc-date fc-date-today">{tr(lang, 'today')}</text>
         {x(n - 1) - x(today) > 60 && <text x={W - PAD.r} y={height - 6} textAnchor="end" className="fc-date">{day(days[n - 1].date)}</text>}
       </svg>
-      {legend && <figcaption><FlowLegend lang={lang} forecastLabel={forecastLabel} band={!!bandPath} thresholds={watch != null} /></figcaption>}
+      {legend && <figcaption><FlowLegend lang={lang} forecastLabel={forecastLabel} band={!!bandPath} thresholds={watch != null || warning != null} /></figcaption>}
     </figure>
   );
 }

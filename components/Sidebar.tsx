@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BASINS, type Lang, type Place, type PlaceType } from '@/lib/types';
-import { REGIONS, SORTS, TYPE_META, TYPE_ORDER, altNames, nameOf, sizeText, type SortId } from '@/lib/places';
+import { REGIONS, SORTS, TYPE_META, TYPE_ORDER, nameOf, sizeText, type SortId } from '@/lib/places';
 import { tr } from '@/lib/i18n';
 
 export interface Filters { q: string; region: string; basin: string; verification: string; sort: SortId }
@@ -172,9 +172,8 @@ export default function Sidebar({ filters, setFilters, types, toggleType, counts
             {tr(lang, 'Verification')}
             <select value={filters.verification} onChange={(e) => set({ verification: e.target.value })}>
               <option value="">{tr(lang, 'All levels')}</option>
-              <option value="A">{tr(lang, 'A · well documented')}</option>
-              <option value="B">{tr(lang, 'B · figures approximate')}</option>
-              <option value="C">{tr(lang, 'C · confirm before use')}</option>
+              <option value="B">{tr(lang, 'B: matches a public source')}</option>
+              <option value="C">{tr(lang, 'C: not confirmed')}</option>
             </select>
           </label>
           <label>
@@ -208,10 +207,9 @@ export default function Sidebar({ filters, setFilters, types, toggleType, counts
               <i className="dot" style={{ background: TYPE_META[p.type].color }} />
               <span className="item-main">
                 <span className="item-title">
-                  {nameOf(p, lang)} <em className={`ver v${p.verification}`} title={tr(lang, 'Verification level')}>{p.verification}</em>
+                  {nameOf(p, lang)}
                 </span>
-                <span className="item-sub">{tr(lang, TYPE_META[p.type].label)} · {tr(lang, p.region)} · {tr(lang, p.basin)}</span>
-                <span className="item-alt">{altNames(p, lang)}</span>
+                <span className="item-sub">{tr(lang, TYPE_META[p.type].label)}, {tr(lang, p.region)}{p.verification === 'C' ? ` · ${tr(lang, 'unconfirmed')}` : ''}</span>
               </span>
               <span className="item-metric">
                 {sizeText(p, lang)}

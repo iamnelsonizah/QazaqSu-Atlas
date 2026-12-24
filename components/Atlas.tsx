@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { BASEMAPS, BASEMAP_PROVIDER, type BasemapId } from '@/lib/basemaps';
 import { loadBasins, loadBorder, loadCanals, loadLakes, loadMask, loadRegionLabels, loadRegions, loadRivers, REGION_LABELS_FC } from '@/lib/data';
 import { DEFAULT_LAYERS, type LayerId } from '@/lib/layers';
@@ -17,20 +17,25 @@ import Legend from './Legend';
 import DetailDrawer from './DetailDrawer';
 import FloodWatch from './tabs/FloodWatch';
 import RainHarvest from './tabs/RainHarvest';
-import BasinsGroundwater from './tabs/BasinsGroundwater';
+import BasinsAndCanals from './tabs/BasinsAndCanals';
 import Statistics from './tabs/Statistics';
 import DataSources from './tabs/DataSources';
 import Icon from './Icon';
 import NearMe, { type UserLocation } from './NearMe';
 import type { LatLon } from '@/lib/geo';
 
-const MapView = dynamic(() => import('./MapView'), { ssr: false, loading: () => <div className="map-canvas map-loading">Loading map…</div> });
+/** next/dynamic gives the loading message no props, so it reads the language from here. */
+const LangContext = createContext<Lang>('en');
+function MapLoading() {
+  return <div className="map-canvas map-loading">{tr(useContext(LangContext), 'Loading map…')}</div>;
+}
+const MapView = dynamic(() => import('./MapView'), { ssr: false, loading: () => <MapLoading /> });
 
 const TABS = [
   { id: 'map', label: 'Map', short: 'Map' },
   { id: 'flood', label: 'Flood watch', short: 'Floods' },
   { id: 'rain', label: 'Rain and harvesting', short: 'Rain' },
-  { id: 'basins', label: 'Basins and groundwater', short: 'Basins' },
+  { id: 'basins', label: 'Basins and canals', short: 'Basins' },
   { id: 'stats', label: 'Statistics', short: 'Statistics' },
   { id: 'data', label: 'Data and sources', short: 'Sources' },
 ] as const;
@@ -288,7 +293,7 @@ export default function Atlas() {
       ([regions, rivers, lakes, border, labels, mask, basins, canals]) => {
         if (!alive) return;
         setGeo({ regions, rivers, lakes, border, labels, mask, basins, canals });
-        if (!regions.features.length) setNotice('Region boundaries could not be loaded. Run "npm run data" to cache them locally.');
+        if (!regions.features.length) setNotice('Region borders could not be loaded. Reload the page to try again.');
       }
     );
     const ac = new AbortController();
@@ -341,7 +346,11 @@ export default function Atlas() {
     setTypes(new Set(ALL_TYPES));
   };
   // Open a place on the map, clearing filters that could hide it.
-  const showPlace = (id: string) => { resetFilters(); setSelectedId(id); setTab('map'); };
+  const showPlace = (id: string) => {
+    resetFilters();
+    const type = PLACES.find((p) => p.id === id)?.type;
+    if (type) setTypes(new Set([...ALL_TYPES, type]));
+    setSelectedId(id); setTab('map'); };
   const selected = PLACES.find((p) => p.id === selectedId);
   const activeFilters = [filters.region, filters.basin, filters.verification].filter(Boolean).length
     + (types.size !== ALL_TYPES.length || ALL_TYPES.some((t) => !types.has(t)) ? 1 : 0);
@@ -352,19 +361,18 @@ export default function Atlas() {
         <div className="brand">
           <svg className="brand-mark" width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
             {/* Ram's-horn (qoshqar müiz) ornament over water */}
-            <rect width="32" height="32" rx="5" fill="var(--accent)" />
+            <rect width="32" height="32" rx="2" fill="#ffffff" />
             <path
               d="M16 22V14.5C16 10 12.8 7.5 9.6 7.5 6.9 7.5 5 9.3 5 11.7c0 2.3 1.8 3.9 3.8 3.9 1.8 0 3-1.2 3-2.8M16 14.5C16 10 19.2 7.5 22.4 7.5c2.7 0 4.6 1.8 4.6 4.2 0 2.3-1.8 3.9-3.8 3.9-1.8 0-3-1.2-3-2.8"
-              fill="none" stroke="var(--accent-ink)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"
+              fill="none" stroke="#0e3a54" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"
             />
-            <path d="M5 25.5c1.8 1.3 3.7 1.3 5.5 0s3.7-1.3 5.5 0 3.7 1.3 5.5 0 3.7-1.3 5.5 0" fill="none" stroke="var(--accent-ink)" strokeWidth="1.6" strokeLinecap="round" opacity="0.75" />
+            <path d="M5 25.5c1.8 1.3 3.7 1.3 5.5 0s3.7-1.3 5.5 0 3.7 1.3 5.5 0 3.7-1.3 5.5 0" fill="none" stroke="#0e3a54" strokeWidth="1.6" strokeLinecap="round" opacity="0.75" />
           </svg>
           <div>
             <h1>
-              <span className="wm">Qazaq<b>Su</b></span>
+              <span className="wm">QazaqSu</span>
               <span className="wm-sub">{tr(lang, 'Kazakhstan Water Atlas')}</span>
             </h1>
-            <p>{tr(lang, 'Rivers, dams, lakes, wetlands, groundwater and flood watch · 17 regions and 3 cities')}</p>
           </div>
         </div>
         <div className="top-tools">
@@ -413,6 +421,7 @@ export default function Atlas() {
             activeFilters={activeFilters}
           />
           <div className="map-wrap">
+            <LangContext.Provider value={lang}>
             <MapView
               visible={tab === 'map'}
               basemap={basemap}
@@ -432,6 +441,7 @@ export default function Atlas() {
               onViewChange={onViewChange}
               userLocation={userLoc}
             />
+            </LangContext.Provider>
             <NearMe lang={lang} flood={flood} onLocated={onLocated} onClear={onClearLocation} onShowPlace={showPlace} />
             <div className="basemaps" role="group" aria-label={tr(lang, 'Basemap')}>
               {BASEMAPS.map((b) => (
@@ -446,7 +456,7 @@ export default function Atlas() {
                 <button onClick={() => setNotice(null)} aria-label={tr(lang, 'Dismiss')}><Icon name="close" /></button>
               </div>
             )}
-            <div className="provider">Basemap: {BASEMAP_PROVIDER}</div>
+            <div className="provider">{tr(lang, 'Basemap')}: {tr(lang, BASEMAP_PROVIDER)}</div>
           </div>
         </section>
 
@@ -460,19 +470,14 @@ export default function Atlas() {
         )}
         {tab === 'rain' && <RainHarvest weather={weather} state={wState} lang={lang} />}
         {tab === 'basins' && (
-          <BasinsGroundwater
+          <BasinsAndCanals
             flood={flood}
             state={fState}
             updatedAt={floodUpdatedAt}
             refreshing={refreshingFlood}
             lang={lang}
             onRefresh={() => { void refreshFlood(); }}
-            onShowBasin={(basin: Basin) => {
-              setFilters((current) => ({ ...current, basin, region: '', q: '' }));
-              setTypes(new Set(ALL_TYPES));
-              setSelectedId(null);
-              setTab('map');
-            }}
+            onShowPlace={showPlace}
           />
         )}
         {tab === 'stats' && <Statistics lang={lang} />}

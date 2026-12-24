@@ -28,15 +28,13 @@ function raster(id: string, tiles: string[], attribution: string, maxzoom = 19, 
   };
 }
 
+/** Yesterday (UTC): the latest day that is complete over Kazakhstan. */
 export function nasaDateUTC(): string {
-  const d = new Date(Date.now() - 2 * 24 * 3600 * 1000);
-  if (d.getUTCFullYear() > 2024) {
-    return '2024-10-08';
-  }
-  return d.toISOString().slice(0, 10);
+  return new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-export const NASA_LAYER = 'VIIRS_SNPP_CorrectedReflectance_TrueColor';
+// NOAA-20, because GIBS has no recent Suomi NPP images (checked December 2026).
+export const NASA_LAYER = 'VIIRS_NOAA20_CorrectedReflectance_TrueColor';
 export function nasaTiles(date = nasaDateUTC()): string {
   return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${NASA_LAYER}/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
 }
@@ -81,7 +79,7 @@ export function getInitialMapStyle(initialId: BasemapId = 'map'): StyleSpecifica
         tiles: [nasaTiles()],
         tileSize: 256,
         maxzoom: 9,
-        attribution: 'Imagery: NASA GIBS / VIIRS SNPP corrected reflectance (2 days ago)',
+        attribution: 'Imagery: NASA GIBS / VIIRS NOAA-20 corrected reflectance (yesterday, UTC)',
       },
     },
     layers: [
@@ -128,6 +126,6 @@ export function getBasemapStyle(id: BasemapId): StyleSpecification | string {
         17
       );
     case 'nasa':
-      return raster('nasa-base', [nasaTiles()], 'Imagery: NASA GIBS / VIIRS SNPP corrected reflectance (2 days ago)', 9);
+      return raster('nasa-base', [nasaTiles()], 'Imagery: NASA GIBS / VIIRS NOAA-20 corrected reflectance (yesterday, UTC)', 9);
   }
 }
