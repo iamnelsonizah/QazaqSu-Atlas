@@ -6,6 +6,7 @@ import { PLACES, nameOf } from '@/lib/places';
 import { dayMonth } from '@/lib/dates';
 import FlowChart, { FlowLegend } from '../FlowChart';
 
+const POINT_COUNT = PLACES.filter((p) => p.type === 'gauge').length;
 const LEVEL_RANK: Record<AlertLevel, number> = { warning: 0, watch: 1, normal: 2, nodata: 3 };
 
 interface Props {
@@ -30,7 +31,7 @@ export default function FloodWatch({ flood, state, lang, onShowPlace }: Props) {
   return (
     <section className="page">
       <h2>{tr(lang, 'Flood watch')}</h2>
-      <p className="lede">{tr(lang, 'River flow now and for the next 7 days at 11 points. These are model estimates from GloFAS, not readings from Kazhydromet stations.')}</p>
+      <p className="lede">{tr(lang, 'River flow now and for the next 7 days at {count} points. These are model estimates from GloFAS, not readings from Kazhydromet stations.').replace('{count}', String(POINT_COUNT))}</p>
       <p className="notice-line">
         {tr(lang, 'This is not an official warning. For warnings, check')}{' '}
         <a href="https://www.kazhydromet.kz" target="_blank" rel="noreferrer">Kazhydromet</a> {tr(lang, 'and the')}{' '}
@@ -77,6 +78,7 @@ export default function FloodWatch({ flood, state, lang, onShowPlace }: Props) {
           </ul>
           <h3>{tr(lang, 'How the levels are set')}</h3>
           <p>{tr(lang, 'Watch: the 7-day peak reaches a flow this point sees about every second year. Warning: a flow it sees about one year in five. Both come from the highest flow of each year from 1997 to 2021 in the same model. A flow that doubles in a week also counts as Watch once it is at least half the Watch level.')}</p>
+          <p>{tr(lang, 'Checked against the spring 2024 floods: the model passed the Warning level at Aktobe, Kulsary, Atbasar, Torgay, Petropavl, Kostanay, Oral and Atyrau. On the Nura at Temirtau it stayed below Watch.')}</p>
           <p>{tr(lang, 'The model can be wrong about the size of a flow, especially on small or dammed rivers. A Watch or Warning line is drawn on a chart only when the flow is close to it.')}</p>
           {breakDate && (
             <p>{tr(lang, 'The break in the lines on {date} is where the data changes from an older model run to the current one. Flows before and after it do not compare.').replace('{date}', dayMonth(breakDate, lang))}</p>

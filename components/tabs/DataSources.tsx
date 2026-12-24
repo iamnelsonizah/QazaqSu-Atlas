@@ -1,10 +1,11 @@
 'use client';
 
 import { SOURCES } from '@/lib/sources';
-import type { Lang } from '@/lib/types';
+import type { FloodPoint, Lang } from '@/lib/types';
 import { tr } from '@/lib/i18n';
+import Downloads from '../Downloads';
 
-export default function DataSources({ lang }: { lang: Lang }) {
+export default function DataSources({ flood, lang }: { flood: FloodPoint[] | null; lang: Lang }) {
   return (
     <section className="page">
       <h2>{tr(lang, 'Data and sources')}</h2>
@@ -24,6 +25,7 @@ export default function DataSources({ lang }: { lang: Lang }) {
           </tbody>
         </table>
       </div>
+      <Downloads flood={flood} lang={lang} />
     </section>
   );
 }

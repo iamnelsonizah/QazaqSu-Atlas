@@ -20,6 +20,10 @@ export const FLOOD_LEVELS: Record<string, { watch: number; warning: number }> = 
   'g-kapchagay': { watch: 2850, warning: 3300 },
   'g-temirtau': { watch: 102, warning: 308 },
   'g-taraz': { watch: 477, warning: 596 },
+  'g-aktobe': { watch: 68, warning: 134 },
+  'g-kulsary': { watch: 32, warning: 513 },
+  'g-atbasar': { watch: 185, warning: 412 },
+  'g-torgay': { watch: 314, warning: 750 },
 };
 
 /** A doubling within a week also counts, once the peak is at least half the watch level. */

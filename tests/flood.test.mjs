@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
-import { lib } from './helpers/load.mjs';
+import { geojson, lib } from './helpers/load.mjs';
 
 const { FLOOD_LEVELS, floodLevel, findModelBreak } = lib('floodLevel');
 const { fetchFlood, fetchWeather, fetchPlaceFlow, fetchPlaceWeather } = lib('openmeteo');
@@ -20,6 +20,17 @@ const one = async (id) => (await fetchFlood()).find((p) => p.id === id);
 test('every flood-watch point has levels, and Warning is above Watch', () => {
   assert.deepEqual(Object.keys(FLOOD_LEVELS).sort(), gauges.map((g) => g.id).sort());
   for (const [id, l] of Object.entries(FLOOD_LEVELS)) assert.ok(l.watch > 0 && l.warning > l.watch, id);
+});
+
+test('points added for the 2024 floods sit on their own mapped river', () => {
+  const rivers = geojson('kz-rivers').features;
+  const km = (a, b) => Math.hypot((a[0] - b[0]) * 111.32 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110.57);
+  for (const [id, river] of Object.entries({ 'g-aktobe': 'Ilek River', 'g-kulsary': 'Emba River (Zhem)', 'g-atbasar': 'Zhabay River', 'g-torgay': 'Torgay River' })) {
+    const g = gauges.find((x) => x.id === id);
+    const line = rivers.filter((f) => f.properties.name_en === river).flatMap((f) => f.geometry.coordinates);
+    assert.ok(Math.min(...line.map((c) => km([g.lon, g.lat], c))) < 1, id);
+    assert.ok(g.references?.length, `${id} has no report of the flood`);
+  }
 });
 
 test('levels switch exactly at their limits', () => {
