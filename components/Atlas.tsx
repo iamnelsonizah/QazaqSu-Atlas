@@ -481,7 +481,7 @@ export default function Atlas() {
           />
         )}
         {tab === 'stats' && <Statistics lang={lang} />}
-        {tab === 'data' && <DataSources lang={lang} />}
+        {tab === 'data' && <DataSources flood={flood} lang={lang} />}
       </main>
 
       {toast && <div className="toast" role="status">{tr(lang, toast)}</div>}

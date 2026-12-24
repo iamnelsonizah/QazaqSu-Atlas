@@ -1,6 +1,6 @@
 # Roadmap
 
-QazaqSu Atlas is about one month old. It already brings 16 water layers for Kazakhstan into one trilingual web map, with live rain and river-flow data, 85 catalogued places (dams, lakes, rivers, canals, glaciers, Ramsar sites, flood-watch points and basin councils), river tracing and a "Near me" view.
+QazaqSu Atlas is about one month old. It already brings 16 water layers for Kazakhstan into one trilingual web map, with live rain and river-flow data, 89 catalogued places (dams, lakes, rivers, canals, glaciers, Ramsar sites, flood-watch points and basin councils), river tracing and a "Near me" view.
 
 This roadmap lists what should come next, in priority order. It is written for three groups of users:
 
@@ -12,7 +12,7 @@ This roadmap lists what should come next, in priority order. It is written for t
 
 The atlas is only useful to researchers if every number can be traced and the app is honest about what is sample data. Right now there are gaps:
 
-- **No place is graded A yet.** 72 places are B and 13 are C. Check capacities, areas and flows against the primary sources (Global Dam Watch, the Ramsar register, Kazhydromet), starting with the C records; `lib/places.ts` gives the reason for each.
+- **No place is graded A yet.** 76 places are B and 13 are C. Check capacities, areas and flows against the primary sources (Global Dam Watch, the Ramsar register, Kazhydromet), starting with the C records; `lib/places.ts` gives the reason for each.
 - **Some places still need a specific reference.** The Irtysh, all four canals, Mynzhylki and Khan Tengri have none, and dams, lakes and Ramsar sites only name their source. Add only documents that have been opened and checked.
 - **Past floods should use the real archive.** Load the Dartmouth Flood Observatory records for Kazakhstan, and add the 2024 spring floods by district.
 
@@ -23,8 +23,8 @@ The atlas is only useful to researchers if every number can be traced and the ap
 
 ## 3. Researchers: download, cite, reproduce
 
-- **Export what you see.** CSV and GeoJSON download for the place list, the current filter and the flow and rain tables. Download a PNG of the current map view with attribution.
-- **Cite the atlas.** Add a `CITATION.cff`, archive releases on Zenodo for a DOI, and add a "How to cite" box with the data version and access date.
+- **Export what you see.** Downloads of the current filter, the rain table and a PNG of the map view with attribution.
+- **Cite the atlas.** Add a `CITATION.cff`, archive releases on Zenodo for a DOI, then add the DOI and data version to the "How to cite" box.
 - **Open dataset.** Publish the curated places, basins and canals as a versioned dataset (one GeoJSON per release) with a data dictionary for each field.
 - **Reproducible pipelines.** Document every script in `scripts/`, pin the source data versions, and record when each file was last rebuilt.
 - **Longer flow records.** Show more than 60 days of river discharge, compare against the long-term median, and let users download the series.
@@ -41,11 +41,13 @@ The atlas is only useful to researchers if every number can be traced and the ap
 ## 5. Residents and local officials
 
 - **Clearer flood screening.** Explain on each flood-watch point what "watch" and "warning" mean, that it is a model screening and not an official warning, and link to the official Kazhydromet and Ministry of Emergency Situations channels.
-- **More flood-watch points** on the rivers that flooded in 2024 (Ural, Ilek, Tobol, Ishim, Nura), placed on the river channel.
+- **A better point on the Nura, and one on the Chagan at Oral.** The model stayed low at Temirtau in spring 2024, and its Chagan cell does not contain the real river. Try other points, or station readings.
 - **Works on weak connections.** Cache the app shell and base data so it opens on slow mobile networks, and test it at phone width.
 
 ## Done
 
+- **Flood points on the Ilek, Emba, Zhabay and Torgay**, each with its own levels, checked against the spring 2024 floods.
+- **Downloads and citation.** Places, river flow and basins as CSV or GeoJSON, with a "How to cite" box.
 - **References point at real documents.** Report titles that could not be confirmed were removed, and the details panel now lists each place's own references instead of crediting the ministry everywhere.
 - **Invented photo credits are gone.** The stock photos were removed; real, correctly licensed photos can be added through the `photos` field.
 - **Verification grades reflect evidence**, the Wikidata links point to the right rivers and canals, and the NASA layer shows yesterday's image.

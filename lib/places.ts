@@ -578,6 +578,19 @@ export const PLACES: Place[] = [
   mk('gauge', 'g-kapchagay', ['Ili at Kapchagay', 'Қапшағайдағы Іле', 'Иле у Капшагая'], 43.88, 77.07, 'Almaty', 'Balkhash-Alakol', 'B', OM),
   mk('gauge', 'g-temirtau', ['Nura at Temirtau', 'Теміртаудағы Нұра', 'Нура у Темиртау'], 50.075, 72.925, 'Karaganda', 'Nura-Sarysu', 'B', OM),
   mk('gauge', 'g-taraz', ['Talas at Taraz', 'Тараздағы Талас', 'Талас у Тараза'], 42.88, 71.4, 'Jambyl', 'Shu-Talas', 'B', OM),
+  // Rivers that flooded towns in spring 2024. Markers are on the river, inside the model's own river cell.
+  mk('gauge', 'g-aktobe', ['Ilek at Aktobe', 'Ақтөбедегі Елек', 'Илек у Актобе'], 50.327, 57.175, 'Aktobe', 'Zhayik-Caspian', 'B', OM, {
+    references: [{ title: 'Emergency declared in Aktobe, some residents evacuated (in Russian)', url: 'https://ru.sputnik.kz/20240328/opasnost-dlya-vsego-goroda-chs-obyavili-aktobe-nekotorykh-zhiteley-evakuiruyut-43269689.html', source: 'Sputnik Kazakhstan', year: 2024 }],
+  }),
+  mk('gauge', 'g-kulsary', ['Emba (Zhem) near Kulsary', 'Құлсары маңындағы Жем', 'Эмба (Жем) у Кульсары'], 47.037, 53.923, 'Atyrau', 'Zhayik-Caspian', 'B', OM, {
+    references: [{ title: 'Over 28,000 people evacuated in Kulsary, Atyrau region', url: 'https://en.inform.kz/news/over-28000-people-evacuated-in-kulsary-atyrau-region-ed1c1b/', source: 'Kazinform', year: 2024 }],
+  }),
+  mk('gauge', 'g-atbasar', ['Zhabay at Atbasar', 'Атбасардағы Жабай', 'Жабай у Атбасара'], 51.824, 68.378, 'Akmola', 'Esil', 'B', OM, {
+    references: [{ title: 'People are being evacuated in Akmola region as Zhabay River water levels rise', url: 'https://www.interfax.kz/en/news/66917', source: 'Interfax-Kazakhstan', year: 2024 }],
+  }),
+  mk('gauge', 'g-torgay', ['Torgay at Torgay village', 'Торғай ауылындағы Торғай', 'Тургай у села Торгай'], 49.674, 63.528, 'Kostanay', 'Tobyl-Torgay', 'B', OM, {
+    references: [{ title: 'Flood situation information', url: 'https://oq.gov.kz/en/qazalemnews/598', source: 'Otandastar Foundation', year: 2024 }],
+  }),
 
   // =========================================================================
   // ---- Basin council headquarters (the 8 official basin councils) ----

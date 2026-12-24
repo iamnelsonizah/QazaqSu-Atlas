@@ -88,6 +88,7 @@ Find layer names with a GetCapabilities request, for example
 - **Water by basin**: `lib/basinWater.ts`, copied from the government water concept 2023–2029.
 - **Checks**: `npm test` runs `tests/` in under a second, with no network. It fails if a place lies outside its region or basin, basin water does not add up, a Ramsar number is wrong, a string lacks a Kazakh or Russian translation, or a flood level is judged wrongly. GitHub runs it with a build on every push. It cannot tell whether a published figure is itself right, or whether a translation reads well.
 - **Flood levels**: `lib/floodLevel.ts`. Rebuild with `node scripts/flood-levels.mjs`. Watch is the median yearly peak in the model for 1997–2021, Warning the 80th percentile.
+- **Downloads**: `lib/download.ts` builds the CSV and GeoJSON files on the Data and sources page.
 - **Flood-watch points**: any place with `type: 'gauge'` is sent to the Open-Meteo Flood API. Those are 5 km model grid cells, so a point away from the river can read low. Move points onto the channel, or swap in real gauge data if Kazhydromet shares it.
 
 ## Project layout
@@ -105,7 +106,7 @@ scripts/fetch-data.mjs  caches boundaries, rivers and lakes locally
 ## Notes
 
 - Open-Meteo is free for non-commercial use. Check its terms before commercial deployment.
-- The flood alert is a screening heuristic (forecast peak vs last week's mean), not an official warning.
+- The flood alert is a screening heuristic (forecast peak against that point's own modelled flood history), not an official warning.
 - Add more languages by extending the `name` record and the `Lang` type.
 
 ## License

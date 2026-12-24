@@ -33,7 +33,7 @@ test('every string on screen has a Kazakh and Russian translation', () =>
   list([...uiStrings()].filter(([text]) => !known.has(text)).map(([text, where]) => `${where}: ${text}`)));
 
 // Names that stay the same in every language.
-const NAMES = ['QazaqSu', '° E (GloFAS, Open-Meteo).', 'Wikidata', 'OpenStreetMap', 'Kazhydromet', 'OpenStreetMap · Geofabrik Kazakhstan'];
+const NAMES = ['QazaqSu', '° E (GloFAS, Open-Meteo).', 'Wikidata', 'OpenStreetMap', 'Kazhydromet', 'OpenStreetMap · Geofabrik Kazakhstan', 'CSV', 'GeoJSON'];
 test('no other English is written straight into the page', () =>
   list(untranslatedText().filter((t) => !NAMES.includes(t))));
 
