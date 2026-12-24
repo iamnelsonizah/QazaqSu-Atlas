@@ -1,5 +1,5 @@
 import { EMPTY_FC, type FC } from './types';
-import { stressScore } from './stress';
+import { BASIN_WATER } from './basinWater';
 
 const BBOX = { w: 46.3, s: 40.4, e: 87.5, n: 55.6 };
 
@@ -59,7 +59,7 @@ export async function loadRegions(): Promise<FC> {
     ...fc,
     features: fc.features.map((f) => {
       const name = String((f.properties as any)?.shapeName ?? '');
-      return { ...f, properties: { ...(f.properties ?? {}), name, stress: stressScore(name) } };
+      return { ...f, properties: { ...(f.properties ?? {}), name } };
     }),
   };
 }
@@ -74,8 +74,17 @@ export const loadBorder = () =>
 export const loadMask = () =>
   load('/data/kz-mask.geojson', '');
 
-export const loadBasins = () =>
-  load('/data/kz-basins.geojson', '');
+export async function loadBasins(): Promise<FC> {
+  const fc = await load('/data/kz-basins.geojson', '');
+  return {
+    ...fc,
+    features: fc.features.map((f) => {
+      const p = (f.properties ?? {}) as Record<string, unknown>;
+      const water = BASIN_WATER.find((b) => `${b.basin} Basin` === p.name);
+      return { ...f, properties: { ...p, basinKey: water?.basin, total: water?.total, abroad: water?.abroad, useShare: water?.useShare } };
+    }),
+  };
+}
 
 export const loadCanals = () =>
   load('/data/kz-canals.geojson', '');

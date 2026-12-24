@@ -12,13 +12,13 @@ This roadmap lists what should come next, in priority order. It is written for t
 
 The atlas is only useful to researchers if every number can be traced and the app is honest about what is sample data. Right now there are gaps:
 
-- **Verification levels are all "A".** All 85 places are marked A (well documented), even though the README says some figures are approximate. Each record needs an honest A, B or C grade.
-- **Citations need to point at the real document.** 25 of the 47 reference links go to a site's homepage, not to the report they name. Each reference should link to the actual bulletin, dataset or page, or be removed.
-- **Water stress uses placeholder scores** (`lib/stress.ts`). Replace them with zonal statistics from WRI Aqueduct 4.0 for each region.
+- **No place is graded A yet.** 72 places are B and 13 are C. Check capacities, areas and flows against the primary sources (Global Dam Watch, the Ramsar register, Kazhydromet), starting with the C records; `lib/places.ts` gives the reason for each.
+- **Some places still need a specific reference.** The Irtysh, all four canals, Mynzhylki and Khan Tengri have none, and dams, lakes and Ramsar sites only name their source. Add only documents that have been opened and checked.
 - **Past floods should use the real archive.** Load the Dartmouth Flood Observatory records for Kazakhstan, and add the 2024 spring floods by district.
 
 ## 2. Fix gaps on the live site
 
+- **Smaller rivers are missing in the north and west.** The HydroRIVERS file covers only the Asia tile, so those areas show named rivers only. Add the Siberia and Europe tiles for the tributaries.
 - **Detailed rivers and lakes don't load in production.** The HydroRIVERS and HydroLAKES PMTiles files are too large for the repo, so the live site returns 404 for them, and upstream/downstream river tracing doesn't work there. Host them on object storage that supports range requests (for example Cloudflare R2) and set `NEXT_PUBLIC_HYDRORIVERS_PMTILES` and `NEXT_PUBLIC_HYDROLAKES_PMTILES`.
 - **Turn on HydroBASINS.** The archive is already built (`public/data/hydrobasins.pmtiles`) but isn't wired up in production.
 
@@ -47,14 +47,16 @@ The atlas is only useful to researchers if every number can be traced and the ap
 
 ## Done
 
+- **References point at real documents.** Report titles that could not be confirmed were removed, and the details panel now lists each place's own references instead of crediting the ministry everywhere.
+- **Invented photo credits are gone.** The stock photos were removed; real, correctly licensed photos can be added through the `photos` field.
+- **Verification grades reflect evidence**, the Wikidata links point to the right rivers and canals, and the NASA layer shows yesterday's image.
 - **Source labels now match the data.** Past floods are marked as sample data, and the HydroSHEDS rows say the detailed tiles aren't on the public site yet.
 - **The IGRAC and WHYMAP groundwater layers are on by default**, using the layer names from the local setup, so they also draw on the public site.
 - **The Statistics tab no longer says "Verified".** It asks readers to check each record's source before citing it.
 
 ## 6. Quality and maintenance
 
-- **Tests and CI.** Add type-checking, a build check and a few tests (URL state, date formatting, flood alert thresholds) on every push with GitHub Actions.
-- **Data checks.** A script that validates `lib/places.ts`: coordinates inside Kazakhstan, every record has a source, every verification level is set, and every name exists in all three languages.
+- **More tests.** `npm test` covers the data, translations and flood levels. The map, the page address (URL state) and date labels are not tested yet.
 - **Accessibility.** Keyboard access to the map controls and drawer, sufficient colour contrast in every layer, and text alternatives for the charts.
 - **Split large components.** `MapView.tsx` (about 1,100 lines) and `DetailDrawer.tsx` (about 850 lines) should be broken up so that others can contribute.
 - **Contributor guide.** A `CONTRIBUTING.md` explaining how to add a place, a layer or a translation, with a source required for every number.

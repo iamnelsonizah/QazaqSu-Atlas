@@ -1,6 +1,10 @@
 export type Lang = 'en' | 'kk' | 'ru';
 export type PlaceType = 'dam' | 'lake' | 'river' | 'canal' | 'glacier' | 'ramsar' | 'gauge' | 'basinhq';
-/** A = well documented, B = documented but figures approximate, C = placeholder, confirm before publishing */
+/**
+ * A = location and figures checked against the primary source itself
+ * B = location or main figure matches a public source; the primary source was not checked
+ * C = not confirmed, or sources disagree; confirm before publishing
+ */
 export type Verification = 'A' | 'B' | 'C';
 
 export const BASINS = [
@@ -43,41 +47,30 @@ export interface Place {
   size?: number;
   sizeUnit?: string;
   year?: number;
-  note?: string;
   source: string;
   approx?: boolean;
 
   // Rich encyclopedic metadata for slider drawer
   lengthKm?: number;
   lengthKzKm?: number;
-  flowsInto?: string;
-  sourceLocation?: string;
   regionsCrossed?: string;
-  dischargeM3s?: number;
-  streamOrder?: number;
   lineDrawnFrom?: string;
   wikipediaUrl?: string;
   wikidataId?: string;
-  about?: Record<Lang, string> | string;
   photos?: PlacePhoto[];
   references?: PlaceReference[];
 
   // Hydrological Network & Connectivity (Physical & Basin Relations)
   drainageType?: 'endorheic' | 'exorheic';
-  inflows?: string[];
-  outflows?: string[];
-  transboundaryInflow?: string;
-  basinCouncil?: string;
 
   // Canals & hydraulic infrastructure
   canalCapacityM3s?: number;
   pumpingStations?: number;
-  liftMeters?: number;
 
   // Glacial & alpine monitoring
   elevationM?: number;
   wgmsId?: string;
-  meltwaterContribution?: string;
+  elevationTopM?: number;
 }
 
 export type FC = GeoJSON.FeatureCollection;
@@ -87,14 +80,13 @@ export interface WeatherPoint {
   name: string;
   lat: number;
   lon: number;
-  yesterday: number;
-  next3: number;
+  yesterday: number | null;
+  next3: number | null;
   tmax: number | null;
-  days: { date: string; precip: number }[];
 }
 
-export type AlertLevel = 'normal' | 'watch' | 'warning' | 'lowflow' | 'nodata';
-export const ALERT_LABEL: Record<AlertLevel, string> = { normal: 'Normal', watch: 'Watch', warning: 'Warning', lowflow: 'Low flow', nodata: 'No data' };
+export type AlertLevel = 'normal' | 'watch' | 'warning' | 'nodata';
+export const ALERT_LABEL: Record<AlertLevel, string> = { normal: 'Normal', watch: 'Watch', warning: 'Warning', nodata: 'No data' };
 export interface FloodPoint {
   id: string;
   name: string;
@@ -105,6 +97,11 @@ export interface FloodPoint {
   base: number | null;
   ratio: number | null;
   level: AlertLevel;
+  /** Flow at which this point turns Watch / Warning (lib/floodLevel.ts). */
+  watchAt: number | null;
+  warningAt: number | null;
+  /** First day of the current model run, when the series jumps from the older run. */
+  breakDate: string | null;
   /** 14 days: 7 past + today + 6 forecast (series[7] is today). */
   series: { date: string; q: number | null }[];
   /** 30 past days + 7 forecast days with the ensemble 25–75% range; history[todayIndex] is today. */

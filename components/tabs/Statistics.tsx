@@ -1,114 +1,90 @@
 'use client';
 
-import { PLACES, TYPE_ORDER } from '@/lib/places';
+import { PLACES, nameOf } from '@/lib/places';
 import type { Lang, PlaceType } from '@/lib/types';
-import { REGIONS } from '@/lib/places';
-import { nameOf, TYPE_META } from '@/lib/places';
+import { BASIN_WATER, BASIN_WATER_URL, NATIONAL_WATER } from '@/lib/basinWater';
 import { formatNumber, tr } from '@/lib/i18n';
 
-function Bars({ title, unit, type, lang }: { title: string; unit: string; type: PlaceType; lang: Lang }) {
-  const items = PLACES.filter((p) => p.type === type && (p.lengthKm != null || p.size != null))
-    .sort((a, b) => ((b.lengthKm ?? b.size!) - (a.lengthKm ?? a.size!)))
-    .slice(0, 8);
-  if (!items.length) return null;
-  const max = Math.max(...items.map((i) => i.lengthKm ?? i.size!));
+function Ranking({ title, unit, type, lang, note, skip }: { title: string; unit: string; type: PlaceType; lang: Lang; note?: string; skip?: string }) {
+  const value = (p: (typeof PLACES)[number]) => (type === 'river' ? p.lengthKm : p.size) ?? 0;
+  const items = PLACES.filter((p) => p.type === type && p.id !== skip && value(p) > 0).sort((a, b) => value(b) - value(a)).slice(0, 8);
+  const max = value(items[0]);
   return (
-    <div className="stat-card">
+    <div className="ranking">
       <h3>{tr(lang, title)}</h3>
-      {items.map((i) => {
-        const val = i.lengthKm ?? i.size!;
-        return (
-          <div className="hbar" key={i.id}>
-            <span className="hbar-name">{nameOf(i, lang)}</span>
-            <span className="hbar-track">
-              <span
-                style={{
-                  width: `${Math.max(3, (Math.log10(val + 1) / Math.log10(max + 1)) * 100)}%`,
-                  background: TYPE_META[type].color,
-                }}
-              />
-            </span>
-            <span className="hbar-val">{formatNumber(val, lang)} {tr(lang, unit)}</span>
-          </div>
-        );
-      })}
-      <p className="muted">{tr(lang, 'Bar length scaled logarithmically for comparison.')}</p>
+      <table className="bars">
+        <tbody>
+          {items.map((p) => (
+            <tr key={p.id}>
+              <th scope="row">{nameOf(p, lang)}</th>
+              <td className="bars-track"><span style={{ width: `${(value(p) / max) * 100}%` }} /></td>
+              <td className="num">{formatNumber(value(p), lang, { maximumFractionDigits: value(p) < 10 ? 2 : value(p) < 100 ? 1 : 0 })} {tr(lang, unit)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {note && <p className="muted small">{tr(lang, note)}</p>}
     </div>
   );
 }
 
-const BASIN_DEPENDENCE_BARS = [
-  { name: 'Aral-Syrdarya', ratio: 78.9, val: '14.6 / 18.5 km³', color: 'var(--warn)' },
-  { name: 'Zhayik-Caspian (Ural)', ratio: 78.9, val: '7.5 / 9.5 km³', color: 'var(--warn)' },
-  { name: 'Shu-Talas', ratio: 73.8, val: '3.1 / 4.2 km³', color: 'var(--warn)' },
-  { name: 'Balkhash-Alakol', ratio: 44.2, val: '12.3 / 27.8 km³', color: 'var(--watch)' },
-  { name: 'Tobyl-Torgay', ratio: 38.1, val: '0.8 / 2.1 km³', color: 'var(--watch)' },
-  { name: 'Ertis (Irtysh)', ratio: 28.1, val: '9.5 / 33.8 km³', color: 'var(--ok)' },
-  { name: 'Esil (Ishim)', ratio: 0.0, val: '0.0 / 2.6 km³ (Domestic)', color: 'var(--accent)' },
-  { name: 'Nura-Sarysu', ratio: 0.0, val: '0.0 / 1.5 km³ (Domestic)', color: 'var(--accent)' },
-];
-
 export default function Statistics({ lang }: { lang: Lang }) {
-  const byType = TYPE_ORDER.map((t) => ({ t, n: PLACES.filter((p) => p.type === t).length })).filter((x) => x.n > 0);
-  const byRegion = REGIONS.map((r) => ({ r, n: PLACES.filter((p) => p.region === r).length })).sort((a, b) => b.n - a.n).slice(0, 8);
-  const maxR = Math.max(...byRegion.map((x) => x.n));
+  const n = (v: number, digits = 1) => formatNumber(v, lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const widest = Math.max(...BASIN_WATER.map((b) => b.abroad + b.local));
 
   return (
     <section className="page">
-      <h2>{tr(lang, 'National Water Statistics')}</h2>
-      <p className="lede">{tr(lang, 'Figures compiled from the Ministry of Water Resources and Irrigation of the Republic of Kazakhstan, Global Dam Watch and the World Glacier Monitoring Service. Check each record\'s source before citing it.')}</p>
+      <h2>{tr(lang, 'Statistics')}</h2>
 
-      <div className="stat-grid">
-        {/* Transboundary Inflow Dependence Bar */}
-        <div className="stat-card" style={{ gridColumn: '1 / -1' }}>
-          <h3>{tr(lang, 'Transboundary Inflow Dependence Index by River Basin')}</h3>
-          <p className="card-sub" style={{ marginBottom: 12 }}>
-            {tr(lang, "Percentage of total annual river runoff originating outside Kazakhstan's borders. National average:")} <strong>{formatNumber(46.7, lang, { maximumFractionDigits: 1 })}%</strong> ({tr(lang, '47.8 of 102.3 km³/yr')}).
-          </p>
-          {BASIN_DEPENDENCE_BARS.map((b) => (
-            <div className="hbar hbar-basin" key={b.name}>
-              <span className="hbar-name" style={{ fontWeight: 600 }}>{tr(lang, b.name)}</span>
-              <span className="hbar-track">
-                <span style={{ width: `${Math.max(b.ratio > 0 ? 4 : 0, b.ratio)}%`, background: b.color }} />
-              </span>
-              <span className="hbar-val" style={{ textAlign: 'right' }}>
-                <strong>{formatNumber(b.ratio, lang, { maximumFractionDigits: 1 })}%</strong> <span style={{ fontSize: 11, color: 'var(--muted)' }}>({tr(lang, b.val)})</span>
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="stat-card">
-          <h3>{tr(lang, 'Records by type')}</h3>
-          {byType.map(({ t, n }) => (
-            <div className="hbar" key={t}>
-              <span className="hbar-name">{tr(lang, TYPE_META[t].plural)}</span>
-              <span className="hbar-track">
-                <span style={{ width: `${Math.min(100, (n / PLACES.length) * 100 * 2.5)}%`, background: TYPE_META[t].color }} />
-              </span>
-              <span className="hbar-val">{n}</span>
-            </div>
-          ))}
-        </div>
-
-        <Bars title="Largest reservoirs by capacity" unit="km³" type="dam" lang={lang} />
-        <Bars title="Largest lakes and inland seas" unit="km²" type="lake" lang={lang} />
-        <Bars title="Longest river corridors" unit="km" type="river" lang={lang} />
-        <Bars title="Strategic inter-basin transfer canals" unit="km" type="canal" lang={lang} />
-
-        <div className="stat-card">
-          <h3>{tr(lang, 'Regions with the most water assets')}</h3>
-          {byRegion.map((x) => (
-            <div className="hbar" key={x.r}>
-              <span className="hbar-name">{tr(lang, x.r)}</span>
-              <span className="hbar-track">
-                <span style={{ width: `${(x.n / maxR) * 100}%`, background: 'var(--accent)' }} />
-              </span>
-              <span className="hbar-val">{formatNumber(x.n, lang)}</span>
-            </div>
-          ))}
-        </div>
+      <h3>{tr(lang, 'Where the river water comes from')}</h3>
+      <p className="lede">
+        {tr(lang, 'Kazakhstan has about {total} km³ of river water in an average year. Around half of it, {abroad} km³, flows in from neighbouring countries.')
+          .replace('{total}', n(NATIONAL_WATER.total)).replace('{abroad}', n(NATIONAL_WATER.abroad))}
+      </p>
+      <p className="key-line">
+        <span><i className="key abroad" />{tr(lang, 'From abroad')}</span>
+        <span><i className="key local" />{tr(lang, 'Formed in Kazakhstan')}</span>
+      </p>
+      <div className="table-wrap">
+        <table className="water-table">
+          <thead>
+            <tr>
+              <th>{tr(lang, 'River basin')}</th>
+              <th className="wide">{tr(lang, 'km³ a year')}</th>
+              <th className="num">{tr(lang, 'From abroad')}</th>
+              <th className="num">{tr(lang, 'Total')}</th>
+              <th className="num">{tr(lang, 'Withdrawn')}</th>
+              <th className="num">{tr(lang, 'Share used')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {BASIN_WATER.map((b) => (
+              <tr key={b.basin}>
+                <th scope="row">{tr(lang, b.basin)}{b.basin === 'Nura-Sarysu' ? ' *' : ''}</th>
+                <td className="wide">
+                  <span className="stack" style={{ width: `${((b.abroad + b.local) / widest) * 100}%` }}>
+                    {b.abroad > 0 && <i className="abroad" style={{ flexGrow: b.abroad }} />}
+                    <i className="local" style={{ flexGrow: b.local }} />
+                  </span>
+                </td>
+                <td className="num">{n(b.abroad)}</td>
+                <td className="num">{n(b.total)}</td>
+                <td className="num">{n(b.withdrawal)}</td>
+                <td className="num">{n(b.useShare)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
+      <p className="muted small">
+        {tr(lang, 'Total is a little less than the two parts added together, because some return water flows out of the country.')}{' '}
+        {tr(lang, '* No border river enters this basin. The source lists 0.7 km³ in this column without explaining it.')}{' '}
+        {tr(lang, 'Source:')} <a href={BASIN_WATER_URL} target="_blank" rel="noreferrer">{tr(lang, 'Concept for the development of the water resources management system of Kazakhstan 2023–2029')}</a>.
+      </p>
+
+      <Ranking title="Largest reservoirs" unit="km³" type="dam" lang={lang} note="Design capacity. The water held on a given day is usually lower." />
+      <Ranking title="Largest lakes" unit="km²" type="lake" lang={lang} skip="lake-caspian" note="The Caspian Sea (371,000 km² in all five countries) is left out so that the lakes can be compared." />
+      <Ranking title="Longest rivers" unit="km" type="river" lang={lang} note="Whole length, including the parts outside Kazakhstan." />
     </section>
   );
 }

@@ -7,8 +7,9 @@ import { getInitialMapStyle, nasaTiles, type BasemapId } from '@/lib/basemaps';
 import { ENV, wmsTiles, type LayerId } from '@/lib/layers';
 import { PAST_FLOODS } from '@/lib/floods';
 import { placeProps, placesToGeoJSON, TYPE_META, REGION_BOUNDS, BASIN_BOUNDS, REGION_SHAPE_NAMES, PLACES, nameOf } from '@/lib/places';
-import { stressLabel } from '@/lib/stress';
+import { USE_STEPS } from '@/lib/basinWater';
 import { formatNumber, tr } from '@/lib/i18n';
+import { featureName, lakeCredit, otherNames, riverCredit, ROAD_CLASS, ROAD_ONEWAY, ROAD_SURFACE } from '@/lib/popupText';
 import type { MapViewState } from '@/lib/urlState';
 import { ALERT_LABEL, EMPTY_FC, type AlertLevel, type FC, type FloodPoint, type Lang, type Place, type WeatherPoint } from '@/lib/types';
 
@@ -79,7 +80,7 @@ const SOURCE_TO_LAYER: Record<string, { id: LayerId; label: string }> = {
   hydrobasins: { id: 'basins', label: 'Basins' },
 };
 const ROAD_INTERACTIVE = ['roads-hit', 'roads-expressway', 'roads-trunk', 'roads-primary', 'roads-secondary', 'roads-tertiary'];
-const INTERACTIVE = ['places-circle', 'alerts-circle', 'floods-circle', 'rain-y', 'rain-3d', 'regions-hit', 'basins-fill', 'lakes-fill', 'rivers-line', 'hydrorivers-line', 'hydrorivers-hit', ...ROAD_INTERACTIVE];
+const INTERACTIVE = ['places-circle', 'alerts-circle', 'floods-circle', 'rain-y', 'rain-3d', 'basins-fill', 'stress-fill', 'regions-hit', 'lakes-fill', 'rivers-line', 'hydrorivers-line', 'hydrorivers-hit', ...ROAD_INTERACTIVE];
 const TYPE_ZOOM: Record<string, number> = { dam: 9, lake: 7, river: 7, canal: 8, glacier: 11, ramsar: 8, gauge: 8, basinhq: 8 };
 const TYPE_COLORS = Object.entries(TYPE_META).flatMap(([k, v]) => [k, v.color]);
 type RiverTrace = { direction: 'upstream' | 'downstream'; mainRiver: number; reachId: number };
@@ -114,42 +115,37 @@ function popupEl(
     row(root, tr(lang, 'Basin'), tr(lang, p.basin));
     row(root, tr(lang, 'Year'), p.year);
     row(root, tr(lang, 'Verification'), p.verification + (p.approx ? ` (${tr(lang, 'location approximate')})` : ''));
-    if (p.note) root.append(el('p', tr(lang, p.note)));
     root.append(el('div', `${tr(lang, 'Source:')} ${p.source}`, 'popup-src'));
   } else if (layer === 'floods-circle') {
-    root.append(el('strong', p.name));
+    root.append(el('strong', tr(lang, p.name)));
     root.append(el('div', `${p.year} · ${tr(lang, p.region)}`, 'popup-sub'));
     root.append(el('p', tr(lang, p.note)));
-    root.append(el('div', tr(lang, 'Dartmouth Flood Observatory archive record.'), 'popup-src'));
+    root.append(el('div', tr(lang, 'Written up for this atlas from public reporting.'), 'popup-src'));
   } else if (layer === 'alerts-circle') {
     const place = PLACES.find((item) => item.id === p.id);
     root.append(el('strong', place ? nameOf(place, lang) : p.name));
     root.append(el('div', `${tr(lang, 'River flow:')} ${tr(lang, ALERT_LABEL[p.level as AlertLevel] ?? 'No data').toLowerCase()}`, 'popup-sub'));
     row(root, tr(lang, 'Flow now'), p.now != null && p.now !== 'null' ? `${formatNumber(Number(p.now), lang, { maximumFractionDigits: 0 })} ${tr(lang, 'm³/s')}` : undefined);
     row(root, tr(lang, '7-day peak'), p.peak != null && p.peak !== 'null' ? `${formatNumber(Number(p.peak), lang, { maximumFractionDigits: 0 })} ${tr(lang, 'm³/s')}` : undefined);
+    row(root, tr(lang, 'Watch from'), p.watchAt != null && p.watchAt !== 'null' ? `${formatNumber(Number(p.watchAt), lang)} ${tr(lang, 'm³/s')}` : undefined);
     row(root, tr(lang, 'Peak vs last week'), p.ratio != null && p.ratio !== 'null' ? `×${formatNumber(Number(p.ratio), lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : undefined);
     root.append(el('div', tr(lang, 'Modelled flow from the Open-Meteo Flood API (GloFAS). Not an official warning.'), 'popup-src'));
   } else if (layer === 'rain-y' || layer === 'rain-3d') {
-    root.append(el('strong', p.name));
-    row(root, tr(lang, 'Rain yesterday'), `${formatNumber(Number(p.y), lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm`);
-    row(root, tr(lang, 'Rain, next 3 days'), `${formatNumber(Number(p.f3), lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm`);
+    root.append(el('strong', tr(lang, p.name)));
+    const mm = (v: unknown) => (v == null || v === 'null' ? tr(lang, 'No data') : `${formatNumber(Number(v), lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${tr(lang, 'mm')}`);
+    row(root, tr(lang, 'Rain and snow yesterday'), mm(p.y));
+    row(root, tr(lang, 'Rain and snow, next 3 days'), mm(p.f3));
     row(root, tr(lang, 'Max temperature today'), p.tmax != null && p.tmax !== 'null' ? `${formatNumber(Number(p.tmax), lang, { maximumFractionDigits: 0 })} °C` : undefined);
-  } else if (layer === 'basins-fill') {
-    root.append(el('strong', p.name || 'River Basin'));
-    if (p.name_kk || p.name_ru) {
-      root.append(el('div', [p.name_kk, p.name_ru].filter(Boolean).join(' · '), 'popup-alt'));
-    }
-    root.append(el('div', tr(lang, 'Water-Management Basin Council'), 'popup-sub'));
-    row(root, tr(lang, 'Area'), p.area);
-    row(root, tr(lang, 'Main rivers'), p.rivers);
-    row(root, tr(lang, 'Key waters'), p.key_waters);
-    row(root, tr(lang, 'Council HQ'), p.hq);
-    root.append(el('div', tr(lang, 'Water-management river basin of the Republic of Kazakhstan'), 'popup-src'));
+  } else if (layer === 'basins-fill' || layer === 'stress-fill') {
+    const km3 = (v: unknown) => `${formatNumber(Number(v), lang, { maximumFractionDigits: 1 })} ${tr(lang, 'km³')}`;
+    root.append(el('strong', (lang === 'kk' ? p.name_kk : lang === 'ru' ? p.name_ru : p.name) || p.name));
+    row(root, tr(lang, 'River water a year'), p.total != null ? km3(p.total) : undefined);
+    row(root, tr(lang, 'From abroad'), p.abroad != null ? km3(p.abroad) : undefined);
+    row(root, tr(lang, 'Share used'), p.useShare != null ? `${formatNumber(Number(p.useShare), lang)}%` : undefined);
+    root.append(el('div', tr(lang, 'Outline: Yapiyev et al. 2025 (CC BY 4.0), simplified. Management basins mostly follow watersheds, but some edges follow region borders. Water figures: government water concept 2023–2029.'), 'popup-src'));
   } else if (layer === 'lakes-fill') {
-    root.append(el('strong', p.name || p.Lake_name || 'Unnamed lake'));
-    if (p.name_kk || p.name_ru) {
-      root.append(el('div', [p.name_kk, p.name_ru].filter(Boolean).join(' · '), 'popup-alt'));
-    }
+    root.append(el('strong', featureName(p, lang) ?? tr(lang, 'Unnamed lake')));
+    if (otherNames(p, lang)) root.append(el('div', otherNames(p, lang), 'popup-alt'));
     if (p.basin) row(root, tr(lang, 'Basin'), tr(lang, p.basin));
     row(root, tr(lang, 'Area'), p.Lake_area != null ? `${formatNumber(Number(p.Lake_area), lang)} ${tr(lang, 'km²')}` : undefined);
     row(root, tr(lang, 'Average depth'), p.Depth_avg != null ? `${formatNumber(Number(p.Depth_avg), lang)} ${tr(lang, 'm')}` : undefined);
@@ -157,11 +153,10 @@ function popupEl(
     row(root, tr(lang, 'Shoreline'), p.Shore_len != null ? `${formatNumber(Number(p.Shore_len), lang)} ${tr(lang, 'km')}` : undefined);
     row(root, tr(lang, 'Elevation'), p.Elevation != null ? `${formatNumber(Number(p.Elevation), lang)} ${tr(lang, 'm')}` : undefined);
     row(root, tr(lang, 'HydroLAKES ID'), p.Hylak_id);
-    root.append(el('div', 'HydroLAKES global lake database', 'popup-src'));
+    root.append(el('div', `${tr(lang, 'Source:')} ${tr(lang, lakeCredit(p))}`, 'popup-src'));
   } else if (layer === 'hydrorivers-line' || layer === 'hydrorivers-trace' || layer === 'hydrorivers-hit' || layer === 'rivers-line') {
-    const title = p.name || p.name_en || (p.HYRIV_ID ? 'River network reach' : 'River');
-    root.append(el('strong', title));
-    if (p.name_kk || p.name_ru) root.append(el('div', [p.name_kk, p.name_ru].filter(Boolean).join(' · '), 'popup-alt'));
+    root.append(el('strong', featureName(p, lang) ?? tr(lang, 'River network reach')));
+    if (otherNames(p, lang)) root.append(el('div', otherNames(p, lang), 'popup-alt'));
     if (p.basin) row(root, tr(lang, 'Basin'), tr(lang, p.basin));
     row(root, tr(lang, 'Reach length'), p.LENGTH_KM != null ? `${formatNumber(Number(p.LENGTH_KM), lang)} ${tr(lang, 'km')}` : undefined);
     row(root, tr(lang, 'River order'), p.ORD_STRA);
@@ -179,24 +174,23 @@ function popupEl(
       downstream.addEventListener('click', () => onTrace('downstream'));
       actions.append(upstream, downstream);
       root.append(actions);
-    } else if (layer === 'rivers-line') {
+    } else if (layer === 'rivers-line' && ENV.hydroRivers) {
       root.append(el('div', tr(lang, 'Zoom in and select a detailed river reach to trace its network.'), 'popup-src'));
     }
-    root.append(el('div', 'HydroSHEDS HydroRIVERS', 'popup-src'));
+    root.append(el('div', `${tr(lang, 'Source:')} ${tr(lang, riverCredit(p))}`, 'popup-src'));
   } else if (ROAD_INTERACTIVE.includes(layer)) {
-    root.append(el('strong', p.name || p.ref || 'Unnamed road'));
-    if (p.name && p.ref) root.append(el('div', `Route ${p.ref}`, 'popup-sub'));
-    row(root, tr(lang, 'Road class'), p.class || p.highway);
-    row(root, tr(lang, 'Surface'), p.surface);
-    row(root, tr(lang, 'One way'), p.oneway);
+    root.append(el('strong', p.name || p.ref || tr(lang, 'Unnamed road')));
+    if (p.name && p.ref) root.append(el('div', tr(lang, 'Route {ref}').replace('{ref}', p.ref), 'popup-sub'));
+    row(root, tr(lang, 'Road class'), tr(lang, ROAD_CLASS[p.class] ?? p.class ?? ''));
+    row(root, tr(lang, 'Surface'), tr(lang, ROAD_SURFACE[p.surface] ?? p.surface ?? ''));
+    row(root, tr(lang, 'One way'), tr(lang, ROAD_ONEWAY[p.oneway] ?? p.oneway ?? ''));
     row(root, tr(lang, 'OSM way ID'), p.osm_id);
     root.append(el('div', 'OpenStreetMap · Geofabrik Kazakhstan', 'popup-src'));
   } else if (layer === 'regions-hit') {
-    root.append(el('strong', p.name || 'Region'));
-    if (p.stress != null) row(root, tr(lang, 'Baseline water stress'), tr(lang, stressLabel(Number(p.stress))));
-    root.append(el('div', tr(lang, p.stress != null ? 'Water stress values are placeholders pending WRI Aqueduct zonal statistics.' : 'Administrative boundary from geoBoundaries ADM1.'), 'popup-src'));
+    root.append(el('strong', p.name ? tr(lang, p.name) : tr(lang, 'Region')));
+    root.append(el('div', tr(lang, 'Region border from geoBoundaries, before the 2022 changes. Abai, Jetisu, Ulytau and Shymkent are shown inside their former regions.'), 'popup-src'));
   } else {
-    root.append(el('strong', p.name || 'Map feature'));
+    root.append(el('strong', p.name || tr(lang, 'Map feature')));
     root.append(el('div', tr(lang, 'Select a mapped feature to inspect its available attributes.'), 'popup-src'));
   }
   return root;
@@ -206,7 +200,7 @@ function weatherFC(w: WeatherPoint[] | null): FC {
   if (!w) return EMPTY_FC;
   return {
     type: 'FeatureCollection',
-    features: w.map((x) => ({
+    features: w.filter((x) => x.yesterday != null && x.next3 != null).map((x) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [x.lon, x.lat] },
       properties: { name: x.name, y: x.yesterday, f3: x.next3, tmax: x.tmax },
@@ -220,7 +214,7 @@ function alertFC(f: FloodPoint[] | null, lang: Lang): FC {
     features: f.map((x) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [x.lon, x.lat] },
-      properties: { id: x.id, name: PLACES.find((place) => place.id === x.id) ? nameOf(PLACES.find((place) => place.id === x.id)!, lang) : x.name, level: x.level, now: x.now, peak: x.peak, ratio: x.ratio },
+      properties: { id: x.id, name: PLACES.find((place) => place.id === x.id) ? nameOf(PLACES.find((place) => place.id === x.id)!, lang) : x.name, level: x.level, now: x.now, peak: x.peak, ratio: x.ratio, watchAt: x.watchAt },
     })),
   };
 }
@@ -277,13 +271,9 @@ export default function MapView(props: Props) {
       addLayer({ id: 'whymap', type: 'raster', source: 'whymap', paint: { 'raster-opacity': 0.7 } });
     }
 
-    // --- regions: outline-mode fill, water-stress choropleth ---
+    // --- regions: outline-mode fill ---
     geo('regions', p.geo.regions);
-    addLayer({ id: 'regions-base', type: 'fill', source: 'regions', paint: { 'fill-color': '#fbf9f4', 'fill-opacity': 1 } });
-    addLayer({
-      id: 'stress-fill', type: 'fill', source: 'regions',
-      paint: { 'fill-opacity': 0.6, 'fill-color': ['interpolate', ['linear'], ['get', 'stress'], 1, '#f7e7a6', 2, '#f2b366', 3, '#dd6b3b', 4, '#a31f2d'] },
-    });
+    addLayer({ id: 'regions-base', type: 'fill', source: 'regions', paint: { 'fill-color': '#ffffff', 'fill-opacity': 1 } });
 
     const toPmtilesUrl = (path: string) => {
       if (!path) return '';
@@ -445,11 +435,18 @@ export default function MapView(props: Props) {
     if (p.geo.basins) {
       geo('basins', p.geo.basins);
       addLayer({
+        id: 'stress-fill', type: 'fill', source: 'basins',
+        paint: {
+          'fill-opacity': 0.7,
+          'fill-color': ['step', ['coalesce', ['get', 'useShare'], 0], USE_STEPS[0].color, ...USE_STEPS.slice(1).flatMap((u, i) => [USE_STEPS[i].upTo, u.color])] as any,
+        },
+      });
+      addLayer({
         id: 'basins-fill',
         type: 'fill',
         source: 'basins',
         paint: {
-          'fill-color': ['coalesce', ['get', 'color'], '#6366f1'],
+          'fill-color': '#7d6b4f',
           'fill-opacity': isImagery ? 0.16 : 0.12,
         },
       });
@@ -458,9 +455,8 @@ export default function MapView(props: Props) {
         type: 'line',
         source: 'basins',
         paint: {
-          'line-color': ['coalesce', ['get', 'color'], '#6366f1'],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.2, 7, 2.2],
-          'line-dasharray': [3, 2],
+          'line-color': '#7d6b4f',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.8, 7, 2.8],
         },
       });
       addLayer({
@@ -469,7 +465,7 @@ export default function MapView(props: Props) {
         source: 'basins',
         filter: ['==', ['get', 'name'], ''],
         paint: {
-          'fill-color': '#6366f1',
+          'fill-color': '#7d6b4f',
           'fill-opacity': isDark ? 0.25 : 0.18,
         },
       });
@@ -479,7 +475,7 @@ export default function MapView(props: Props) {
         source: 'basins',
         filter: ['==', ['get', 'name'], ''],
         paint: {
-          'line-color': '#4f46e5',
+          'line-color': '#4d3f28',
           'line-width': 3.5,
         },
       });
@@ -487,7 +483,7 @@ export default function MapView(props: Props) {
 
     // --- canals: Strategic inter-basin transfer canals of Kazakhstan ---
     if (p.geo.canals) {
-      geo('canals', p.geo.canals);
+      geo('canals', p.geo.canals, '© OpenStreetMap contributors');
       addLayer({
         id: 'canals-casing',
         type: 'line',
@@ -535,7 +531,7 @@ export default function MapView(props: Props) {
     }
 
     // --- rivers: Rich, connected network strictly within Kazakhstan ---
-    geo('rivers', p.geo.rivers);
+    geo('rivers', p.geo.rivers, '© OpenStreetMap contributors');
     addLayer({
       id: 'rivers-line',
       type: 'line',
@@ -564,7 +560,8 @@ export default function MapView(props: Props) {
       type: 'line',
       source: 'regions',
       paint: {
-        'line-color': isImagery ? 'rgba(255, 255, 255, 0.85)' : outline ? '#cbd5e1' : '#5a8296',
+        'line-color': isImagery ? 'rgba(255, 255, 255, 0.85)' : outline ? '#c4c9cc' : '#7c8388',
+        'line-dasharray': [4, 2],
         'line-width': isImagery ? ['interpolate', ['linear'], ['zoom'], 3, 1.5, 7, 2.4] : ['interpolate', ['linear'], ['zoom'], 3, 1.0, 8, 2.0],
       },
     });
@@ -655,8 +652,8 @@ export default function MapView(props: Props) {
     geo('floods', PAST_FLOODS);
     addLayer({ id: 'floods-circle', type: 'circle', source: 'floods', paint: { 'circle-color': '#d86a4a', 'circle-opacity': 0.55, 'circle-radius': ['get', 'r'], 'circle-stroke-color': '#a8432a', 'circle-stroke-width': 1.5 } });
     geo('alerts', alertFC(p.flood, p.lang));
-    addLayer({ id: 'alerts-halo', type: 'circle', source: 'alerts', paint: { 'circle-radius': 14, 'circle-opacity': 0.25, 'circle-color': ['match', ['get', 'level'], 'warning', '#b5401c', 'watch', '#c98a12', 'nodata', '#9aa5ab', 'lowflow', '#9aa5ab', '#4f8a3b'] } });
-    addLayer({ id: 'alerts-circle', type: 'circle', source: 'alerts', paint: { 'circle-radius': 7, 'circle-color': ['match', ['get', 'level'], 'warning', '#b5401c', 'watch', '#c98a12', 'nodata', '#9aa5ab', 'lowflow', '#9aa5ab', '#4f8a3b'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+    addLayer({ id: 'alerts-halo', type: 'circle', source: 'alerts', paint: { 'circle-radius': 14, 'circle-opacity': 0.25, 'circle-color': ['match', ['get', 'level'], 'warning', '#b5401c', 'watch', '#c98a12', 'nodata', '#9aa5ab', '#4f8a3b'] } });
+    addLayer({ id: 'alerts-circle', type: 'circle', source: 'alerts', paint: { 'circle-radius': 7, 'circle-color': ['match', ['get', 'level'], 'warning', '#b5401c', 'watch', '#c98a12', 'nodata', '#9aa5ab', '#4f8a3b'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
     geo('rain', weatherFC(p.weather));
     addLayer({ id: 'rain-y', type: 'circle', source: 'rain', paint: { 'circle-color': '#3a7bd5', 'circle-opacity': 0.55, 'circle-stroke-color': '#1d4f9c', 'circle-stroke-width': 1, 'circle-radius': ['interpolate', ['linear'], ['get', 'y'], 0, 3, 5, 10, 25, 22] } });
     addLayer({ id: 'rain-3d', type: 'circle', source: 'rain', paint: { 'circle-color': '#7a4fd1', 'circle-opacity': 0.5, 'circle-stroke-color': '#4d2a9c', 'circle-stroke-width': 1, 'circle-radius': ['interpolate', ['linear'], ['get', 'f3'], 0, 3, 10, 11, 40, 24] } });
@@ -775,7 +772,7 @@ export default function MapView(props: Props) {
       map.setPaintProperty(
         'regions-line',
         'line-color',
-        isDark ? 'rgba(148, 163, 184, 0.45)' : isImagery ? 'rgba(255, 255, 255, 0.85)' : outline ? '#cbd5e1' : '#5a8296'
+        isDark ? 'rgba(148, 163, 184, 0.45)' : isImagery ? 'rgba(255, 255, 255, 0.85)' : outline ? '#c4c9cc' : '#7c8388'
       );
       map.setPaintProperty(
         'regions-line',
@@ -918,7 +915,7 @@ export default function MapView(props: Props) {
 
     map.on('click', (e) => {
       const layers = visibleInteractiveLayers();
-      const hits = map.queryRenderedFeatures(e.point, { layers }).filter((x) => x.layer.id !== 'stress-fill');
+      const hits = map.queryRenderedFeatures(e.point, { layers });
       const f = hits.find((x) => x.layer.id === 'places-circle')
         ?? hits.find((x) => ROAD_INTERACTIVE.includes(x.layer.id))
         ?? hits.find((x) => x.layer.id === 'lakes-fill')

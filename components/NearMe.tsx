@@ -141,8 +141,8 @@ export default function NearMe({ lang, flood, onLocated, onClear, onShowPlace }:
                 <div className="near-main-head">
                   <strong>{nameOf(nearest.g, lang)}</strong>
                   {nearestPoint
-                    ? <span className={`pill ${nearestPoint.level}`}>{tr(lang, ALERT_LABEL[nearestPoint.level])}</span>
-                    : <span className="pill">{tr(lang, flood ? 'No data' : '…')}</span>}
+                    ? <span className={`status ${nearestPoint.level}`}>{tr(lang, ALERT_LABEL[nearestPoint.level])}</span>
+                    : <span className="status">{tr(lang, flood ? 'No data' : '…')}</span>}
                 </div>
                 <div className="near-dist">
                   {/* arrowRight points east (90°), so rotate by bearing - 90 to point at the gauge */}
@@ -172,26 +172,26 @@ export default function NearMe({ lang, flood, onLocated, onClear, onShowPlace }:
                       <button type="button" onClick={() => onShowPlace(g.id)}>
                         <span className="near-other-name">{nameOf(g, lang)}</span>
                         <span className="near-other-km">{km(d, lang)}</span>
-                        {f && <span className={`pill ${f.level}`}>{tr(lang, ALERT_LABEL[f.level])}</span>}
+                        {f && <span className={`status ${f.level}`}>{tr(lang, ALERT_LABEL[f.level])}</span>}
                       </button>
                     </li>
                   );
                 })}
               </ul>
 
-              <div className="near-label">{tr(lang, 'Rain where you are')}</div>
+              <div className="near-label">{tr(lang, 'Rain and snow where you are')}</div>
               {days ? (
                 <ul className="near-rain">
                   {days.map((d, i) => (
                     <li key={d.date}>
                       <span className="near-day">{forecastDay(d.date, i, lang)}</span>
-                      <span className="near-mm"><b>{formatNumber(d.precipMm, lang, { maximumFractionDigits: 1 })}</b> {tr(lang, 'mm')}</span>
-                      <span className="near-temp">{d.tMax}° / {d.tMin}°</span>
+                      <span className="near-mm"><b>{d.precipMm != null ? formatNumber(d.precipMm, lang, { maximumFractionDigits: 1 }) : '–'}</b> {tr(lang, 'mm')}</span>
+                      <span className="near-temp">{d.tMax ?? '–'}° / {d.tMin ?? '–'}°</span>
                     </li>
                   ))}
                 </ul>
               ) : weatherFailed ? (
-                <p className="error near-msg">{tr(lang, 'Weather could not be loaded. Check your connection and reload the page.')}</p>
+                <p className="error near-msg">{tr(lang, 'Weather could not be loaded. Try again in a few minutes.')}</p>
               ) : (
                 <p className="muted near-msg">{tr(lang, 'Loading weather…')}</p>
               )}
